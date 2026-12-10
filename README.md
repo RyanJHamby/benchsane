@@ -53,7 +53,10 @@ benchsane ab -a './bench_old' -b './bench_new' --env-pad --out bench/runs/2026-1
 benchsane compare old.json new.json --fail-on-regression
 
 # Use the results elsewhere
-benchsane export bench/runs/2026-11-03-new/samples.json --to csv        # Also: bmf, github-benchmark, claim
+benchsane export bench/runs/2026-11-03-new/samples.json --to csv        # Also: bmf, github-benchmark, claim, evidence
+
+# Check a speed claim's evidence block in a PR body (see docs/EVIDENCE.md)
+benchsane evidence verify pr-body.md --samples bench/runs/2026-11-03-new/samples.json
 ```
 
 `ab` randomizes order inside each block, runs each command in a fresh process, checks exit codes, discards stdout, and pairs samples within blocks so that shared drift cancels out. It writes `samples.json`, `env.json` and `report.md`, and refuses to overwrite an existing run. Each report includes a one-sentence claim that carries its own evidence, so a number doesn't lose its context when it's pasted elsewhere. All JSON output is versioned, and [the formats are documented](docs/OUTPUT-FORMATS.md).
