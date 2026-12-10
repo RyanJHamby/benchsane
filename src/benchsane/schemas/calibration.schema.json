@@ -1,0 +1,245 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/RyanJHamby/benchsane/schemas/calibration.schema.json",
+ "title": "benchsane host calibration",
+ "type": "object",
+ "required": [
+  "schema",
+  "tool",
+  "created_at",
+  "design",
+  "results",
+  "trials"
+ ],
+ "properties": {
+  "schema": {
+   "const": "benchsane.calibration/v1"
+  },
+  "tool": {
+   "type": "string"
+  },
+  "created_at": {
+   "type": "string",
+   "format": "date-time"
+  },
+  "design": {
+   "type": "object",
+   "required": [
+    "workload",
+    "target_seconds",
+    "iterations",
+    "startup_seconds",
+    "trials",
+    "runs",
+    "warmup_rounds",
+    "effects",
+    "levels",
+    "statistic",
+    "ci_method",
+    "resamples",
+    "seed"
+   ],
+   "properties": {
+    "workload": {
+     "const": "python_loop"
+    },
+    "target_seconds": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "iterations": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "startup_seconds": {
+     "type": "number",
+     "minimum": 0
+    },
+    "trials": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "runs": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "warmup_rounds": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "effects": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "levels": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+     }
+    },
+    "statistic": {
+     "type": "string"
+    },
+    "ci_method": {
+     "type": "string"
+    },
+    "resamples": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "merged_from": {
+     "type": "integer",
+     "minimum": 1
+    }
+   }
+  },
+  "results": {
+   "type": "object",
+   "required": [
+    "runs",
+    "by_n"
+   ],
+   "properties": {
+    "runs": {
+     "type": "integer"
+    },
+    "by_n": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[0-9]+$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "aa",
+       "effects",
+       "mde_80"
+      ],
+      "properties": {
+       "aa": {
+        "type": "object",
+        "propertyNames": {
+         "pattern": "^0\\.[0-9]+$"
+        },
+        "additionalProperties": {
+         "$ref": "#/$defs/rate"
+        }
+       },
+       "effects": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "nominal",
+          "effective",
+          "power"
+         ],
+         "properties": {
+          "nominal": {
+           "type": "number"
+          },
+          "effective": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "power": {
+           "type": "object",
+           "propertyNames": {
+            "pattern": "^0\\.[0-9]+$"
+           },
+           "additionalProperties": {
+            "$ref": "#/$defs/rate"
+           }
+          }
+         }
+        }
+       },
+       "mde_80": {
+        "type": "object",
+        "additionalProperties": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "elapsed_seconds": {
+   "type": "number",
+   "minimum": 0
+  },
+  "trials": {
+   "type": "object",
+   "required": [
+    "aa"
+   ],
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "rate": {
+   "type": "object",
+   "required": [
+    "trials",
+    "hits",
+    "rate",
+    "wilson_95"
+   ],
+   "properties": {
+    "trials": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "hits": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "rate": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "maximum": 1
+    },
+    "wilson_95": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "minItems": 2,
+     "maxItems": 2
+    }
+   }
+  }
+ }
+}
