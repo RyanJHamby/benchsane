@@ -5,7 +5,7 @@ v0.1 is early. Here is what it doesn't do yet, with the riskiest gaps first. Con
 ## Cards we want
 
 - **Benchmark as a test.** Rot detection, keeping benchmarks in CI, a budget for their runtime.
-- **Injecting a known slowdown** as a standard calibration step (a `benchsane calibrate`?).
+- **Injecting a known slowdown** as a standard calibration step. `benchsane calibrate` now does this for a built-in workload ([docs](calibration/README.md)); a mode that plants a slowdown in your own command is still open.
 - **Sample-size planning.** Estimate the runs needed from the A/A noise floor and the target effect. Probably the most useful next feature.
 - **Regression triage.** Bisecting performance, handling noisy bisects, separating a code change from a toolchain change.
 - **Tail-latency diagnosis.** Off-CPU, scheduler latency, GC logs, page faults.

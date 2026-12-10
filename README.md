@@ -52,6 +52,9 @@ benchsane ab -a './bench_old' -b './bench_new' --env-pad --out bench/runs/2026-1
 # Compare existing hyperfine, Google Benchmark, pyperf or plain-number files
 benchsane compare old.json new.json --fail-on-regression
 
+# How often is this host's analysis wrong? A/A runs and planted slowdowns
+benchsane calibrate --out bench/cal/2026-11-03 --trials 50
+
 # Use the results elsewhere
 benchsane export bench/runs/2026-11-03-new/samples.json --to csv        # Also: bmf, github-benchmark, claim
 ```

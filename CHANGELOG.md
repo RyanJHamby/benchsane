@@ -4,6 +4,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+### Added
+- `benchsane calibrate`: measures this host's A/A false-positive rate and detection power for planted slowdowns, keeps raw paired samples, and can re-score or pool saved runs (`--rescore`). New schema `benchsane.calibration/v1`. See `docs/calibration/`.
+
 ### Changed
 - Renamed the project and package to `benchsane`; environment variables are now `BENCHSANE_KB_PATH` and `BENCHSANE_PAD`; the console scripts are `benchsane` and `benchsane-mcp`; schema ids are `benchsane.<name>/v1`.
 - Minimum Python is now 3.10.

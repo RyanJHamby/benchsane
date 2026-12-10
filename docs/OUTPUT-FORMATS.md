@@ -10,9 +10,10 @@ Every benchsane output uses the same vocabulary, so scripts, agents and people r
 | `env.json`, `capture` | `benchsane.env/v1` | What the run happened on |
 | `compare --json` | `benchsane.comparison/v1` | Comparison of two existing result files |
 | `doctor --json` | `benchsane.doctor/v1` | Host findings and grade |
+| `calibration.json` from `calibrate` | `benchsane.calibration/v1` | False-positive rate and detection power on this host, with raw paired samples |
 | `report.md` | None (for people) | Result, claim, method, host, warnings, data |
 
-Print a schema with `benchsane schema result` (also `comparison`, `doctor`, `env`). They're JSON Schema draft 2020-12 files, and the test suite validates real output against them.
+Print a schema with `benchsane schema result` (also `comparison`, `doctor`, `env`, `calibration`). They're JSON Schema draft 2020-12 files, and the test suite validates real output against them.
 
 **Versioning.** Within `v1`, fields may be added but won't be renamed or removed, and meanings won't change. Breaking changes get `v2`. Ignore fields you don't recognize. Until the 1.0 release, a `v1` schema may still change, and any change will be listed in the release notes.
 
