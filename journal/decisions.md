@@ -46,3 +46,9 @@ Autopilot converted to central mode. PR #23 pinned the kit to RyanJHamby/autopil
 First agent-built PRs, figures read from the exec run logs (single runs, not a baseline): #11 -> PR #25, total_cost_usd 0.142, 14 turns, 68 s; #13 -> PR #28, total_cost_usd 0.220, 24 turns, 109 s. Both merged after review with guard and the 10-cell matrix green; acceptance commands re-run on main (15 and 18 passed).
 
 Privacy note for #13: free-form flag vars are stored as the first 12 hex characters of a SHA-256 plus length. That hides the value from a reader but is not strong redaction: short or low-entropy flags can be guessed and checked against the hash. The agent also dropped "Picked up " lines from tool version output, since a JVM echoes JAVA_TOOL_OPTIONS there; seen as a known JVM behaviour, not observed on this machine.
+
+## 2026-12-10 01:30 UTC (at c8f2977)
+
+Started the speed-claim-verifier track (plan: calibration gate first, then evidence blocks, agent self-check, PR Action, public index). Built `benchsane calibrate` (PR #51) and draft evidence blocks (PR #52). Written by Claude in a cloud session; Ryan hasn't reviewed either yet.
+
+Pilot (one run in the Claude cloud VM, 4 vCPU, not a GitHub runner, raw data not committed): the first attempt sized a 50 ms target to about 300 ms because a 200k-iteration probe barely outlasted ~20 ms of interpreter startup while tests ran alongside. Fixed by growing the probe until the loop is at least half the target. Second pilot, 10 trials x 20 blocks, 30 ms target: per-arm CV was about 22%, so even a 20% nominal (about 10% effective) planted slowdown was detected in only 1 of 10 trials. Reading: that VM is far too noisy to referee claims, which is exactly what calibration is for; it says nothing yet about GitHub runners. Next: Ryan copies docs/calibration/calibrate.workflow.yml into .github/workflows and runs it; decide the statistic only after those data.
