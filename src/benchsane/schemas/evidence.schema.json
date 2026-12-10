@@ -1,0 +1,256 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/RyanJHamby/benchsane/schemas/evidence.schema.json",
+ "title": "benchsane evidence block (draft v0)",
+ "type": "object",
+ "required": [
+  "schema",
+  "tool",
+  "created_at",
+  "claim",
+  "comparison",
+  "design",
+  "commands",
+  "host",
+  "samples_sha256",
+  "rerun"
+ ],
+ "properties": {
+  "schema": {
+   "const": "benchsane.evidence/v0"
+  },
+  "tool": {
+   "type": "string"
+  },
+  "created_at": {
+   "type": "string",
+   "format": "date-time"
+  },
+  "claim": {
+   "type": "string"
+  },
+  "comparison": {
+   "type": "object",
+   "required": [
+    "metric",
+    "unit",
+    "direction",
+    "statistic",
+    "ratio",
+    "change_percent",
+    "min_effect",
+    "verdict",
+    "n_baseline",
+    "n_candidate",
+    "ci"
+   ],
+   "properties": {
+    "metric": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "direction": {
+     "enum": [
+      "lower_is_better"
+     ]
+    },
+    "statistic": {
+     "type": "string"
+    },
+    "ratio": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "change_percent": {
+     "type": "number"
+    },
+    "min_effect": {
+     "type": "number",
+     "minimum": 0
+    },
+    "verdict": {
+     "enum": [
+      "faster",
+      "slower",
+      "no-detectable-difference",
+      "below-threshold"
+     ]
+    },
+    "n_baseline": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "n_candidate": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "ci": {
+     "type": "object",
+     "required": [
+      "level",
+      "method",
+      "ratio_lower",
+      "ratio_upper"
+     ],
+     "properties": {
+      "level": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "exclusiveMaximum": 1
+      },
+      "method": {
+       "type": "string"
+      },
+      "ratio_lower": {
+       "type": "number"
+      },
+      "ratio_upper": {
+       "type": "number"
+      }
+     }
+    }
+   }
+  },
+  "design": {
+   "type": "object",
+   "required": [
+    "type",
+    "blocks",
+    "warmup_rounds",
+    "seed",
+    "env_pad",
+    "mode"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "blocks": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "warmup_rounds": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "env_pad": {
+     "type": "boolean"
+    },
+    "mode": {
+     "enum": [
+      "ab",
+      "aa"
+     ]
+    }
+   }
+  },
+  "commands": {
+   "type": "object",
+   "required": [
+    "baseline",
+    "candidate"
+   ],
+   "properties": {
+    "baseline": {
+     "type": "string"
+    },
+    "candidate": {
+     "type": "string"
+    }
+   }
+  },
+  "refs": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "commit": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "dirty": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    }
+   }
+  },
+  "host": {
+   "type": "object",
+   "required": [
+    "grade"
+   ],
+   "properties": {
+    "cpu_model": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "physical_cores": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "logical_cpus": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "os": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "kernel": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "arch": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "grade": {
+     "enum": [
+      "clean",
+      "caveated",
+      "smoke",
+      null
+     ]
+    },
+    "captured_at": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "samples_sha256": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "rerun": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ }
+}

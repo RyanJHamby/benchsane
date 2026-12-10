@@ -13,6 +13,7 @@ from . import calibrate as calibrate_mod
 from . import capture as capture_mod
 from . import compare as compare_mod
 from . import doctor as doctor_mod
+from . import evidence as evidence_mod
 from . import formats
 from . import kb as kb_mod
 
@@ -160,7 +161,47 @@ def cmd_export(args):
         print(json.dumps(formats.to_github_benchmark(result, args.name), indent=1))
     elif args.to == "claim":
         print(result["claim"])
+    elif args.to == "evidence":
+        env_path = os.path.join(os.path.dirname(os.path.abspath(args.result)), "env.json")
+        env = None
+        if os.path.exists(env_path):
+            with open(env_path, encoding="utf-8") as f:
+                env = json.load(f)
+        else:
+            print(f"warning: no env.json next to {args.result}; the block will carry no host details.", file=sys.stderr)
+        print(evidence_mod.render(evidence_mod.from_result(result, env)), end="")
     return 0
+
+
+def cmd_evidence(args):
+    with open(args.file, encoding="utf-8") as f:
+        text = f.read()
+    try:
+        blocks = [json.loads(text)] if text.lstrip().startswith("{") else evidence_mod.find(text)
+    except json.JSONDecodeError as e:
+        print(f"{args.file} isn't valid JSON: {e.msg}", file=sys.stderr)
+        return 2
+    if not blocks:
+        print(f"No {evidence_mod.FENCE} block found in {args.file}.", file=sys.stderr)
+        return 4
+    result = None
+    if args.samples:
+        with open(args.samples, encoding="utf-8") as f:
+            result = json.load(f)
+    reports = [evidence_mod.verify(b, result) for b in blocks]
+    if args.json:
+        print(json.dumps(reports, indent=1))
+    else:
+        for i, (b, r) in enumerate(zip(blocks, reports), 1):
+            head = f"Block {i}: " + ("consistent" if r["ok"] else "PROBLEMS")
+            print(head + (f" ({'recomputed from samples' if result is not None else 'not recomputed: pass --samples'})" if r["ok"] else ""))
+            if b.get("claim"):
+                print(f"  claim: {b['claim']}")
+            for p in r["problems"]:
+                print(f"  problem: {p}")
+            for w in r["warnings"]:
+                print(f"  warning: {w}")
+    return 0 if all(r["ok"] for r in reports) else 1
 
 
 def cmd_schema(args):
@@ -286,12 +327,20 @@ def parser():
 
     e = sub.add_parser("export", help="convert samples.json for other tools")
     e.add_argument("result", help="samples.json from `benchsane ab`")
-    e.add_argument("--to", required=True, choices=["csv", "bmf", "github-benchmark", "claim"])
+    e.add_argument("--to", required=True, choices=["csv", "bmf", "github-benchmark", "claim", "evidence"])
     e.add_argument("--name", help="benchmark name prefix for bmf and github-benchmark")
     e.set_defaults(fn=cmd_export)
 
+    v = sub.add_parser("evidence", help="check benchsane-evidence blocks in a PR body, comment or file")
+    vs = v.add_subparsers(dest="evidence_cmd", required=True)
+    vv = vs.add_parser("verify", help="check blocks for consistency; with --samples, recompute them")
+    vv.add_argument("file", help="markdown or text containing blocks, or a single block as JSON")
+    vv.add_argument("--samples", help="samples.json to recompute the numbers from")
+    vv.add_argument("--json", action="store_true")
+    v.set_defaults(fn=cmd_evidence)
+
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")
