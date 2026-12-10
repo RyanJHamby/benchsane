@@ -35,11 +35,20 @@ def _median_time(iterations, reps):
     return st.median(_run_once(workload_argv(iterations), False, dict(os.environ))["process.wall_time"] for _ in range(reps))
 
 
-def size_workload(target_seconds, probe_iterations=200_000, reps=3):
-    """Pick an iteration count whose loop takes about target_seconds; also return interpreter startup time."""
-    startup = _median_time(0, reps + 2)
-    probe = max(_median_time(probe_iterations, reps) - startup, 1e-6)
-    iterations = max(1, round(probe_iterations * target_seconds / probe))
+def size_workload(target_seconds, probe_iterations=100_000, reps=5, max_probe=10**9):
+    """Pick an iteration count whose loop takes about target_seconds; also return interpreter startup time.
+
+    The probe grows until the loop clearly outlasts startup jitter, so a noisy host can't make a
+    tiny probe look free and inflate the iteration count.
+    """
+    startup = _median_time(0, reps)
+    floor = max(target_seconds / 2, 0.02)
+    while True:
+        loop = _median_time(probe_iterations, reps) - startup
+        if loop >= floor or probe_iterations >= max_probe:
+            break
+        probe_iterations *= 4
+    iterations = max(1, round(probe_iterations * target_seconds / max(loop, 1e-6)))
     return iterations, startup
 
 

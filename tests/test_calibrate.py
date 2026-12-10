@@ -109,3 +109,19 @@ def test_merge_pools_shards_and_refuses_mismatched_effects():
     assert len(m["trials"]["aa"]) == 2 and m["design"]["trials"] == 2 and m["design"]["merged_from"] == 2
     with pytest.raises(ValueError):
         cal.merge([shard(1), shard(2, ("0.2",))])
+
+
+def test_size_workload_grows_probe_past_startup_jitter(monkeypatch):
+    startup, per_iter = 0.020, 1e-7  # 20 ms startup, 0.1 µs per iteration
+    calls = []
+
+    def fake(iterations, reps):
+        calls.append(iterations)
+        jitter = 0.004 if iterations else 0.0  # probes read 4 ms fast, as if startup varied
+        return startup + iterations * per_iter - jitter
+
+    monkeypatch.setattr(cal, "_median_time", fake)
+    iterations, measured_startup = cal.size_workload(0.1, probe_iterations=10_000)
+    assert measured_startup == startup
+    assert calls[-1] * per_iter >= 0.05  # the final probe ran long enough to swamp the jitter
+    assert iterations == pytest.approx(1_000_000, rel=0.1)
