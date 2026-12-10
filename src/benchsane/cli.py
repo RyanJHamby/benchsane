@@ -9,6 +9,7 @@ from importlib import resources
 
 from . import __version__
 from . import ab as ab_mod
+from . import calibrate as calibrate_mod
 from . import capture as capture_mod
 from . import compare as compare_mod
 from . import doctor as doctor_mod
@@ -70,6 +71,57 @@ def cmd_ab(args):
         print(json.dumps({k: v for k, v in r.items() if k not in ("samples", "order")}, indent=1))
     else:
         print(ab_mod.render_report(r, env))
+    return 0
+
+
+def _floats(text):
+    return tuple(float(x) for x in text.split(",") if x.strip())
+
+
+def cmd_calibrate(args):
+    levels = _floats(args.levels)
+    n_values = tuple(int(x) for x in _floats(args.n_values))
+    if any(not 0 < lv < 1 for lv in levels):
+        print("--levels must be between 0 and 1, e.g. 0.95,0.99", file=sys.stderr)
+        return 2
+    if args.rescore:
+        saved = []
+        for path in args.rescore:
+            with open(path, encoding="utf-8") as f:
+                saved.append(json.load(f))
+            if saved[-1].get("schema") != calibrate_mod.SCHEMA_CALIBRATION:
+                print(f"{path} isn't a benchsane calibration file.", file=sys.stderr)
+                return 2
+        try:
+            merged = calibrate_mod.merge(saved)
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 2
+        r = calibrate_mod.rescore(merged, levels, args.resamples, n_values)
+        print(json.dumps({k: v for k, v in r.items() if k != "trials"}, indent=1) if args.json else calibrate_mod.render_report(r))
+        return 0
+    if not args.out:
+        print("Give --out DIR for the raw data (or --rescore FILE).", file=sys.stderr)
+        return 2
+    if os.path.exists(os.path.join(args.out, "calibration.json")):
+        print(f"{args.out} already has results; choose a new directory.", file=sys.stderr)
+        return 2
+    if args.trials < 1 or args.runs < 3:
+        print("Use at least 1 trial and 3 blocks.", file=sys.stderr)
+        return 2
+
+    def progress(i, n):
+        print(f"\rtrial {i}/{n}", end="", file=sys.stderr, flush=True)
+
+    try:
+        r, env = calibrate_mod.calibrate(trials=args.trials, runs=args.runs, warmup=args.warmup, effects=_floats(args.effects),
+                                         target_seconds=args.target_ms / 1000, levels=levels, n_values=n_values, seed=args.seed,
+                                         resamples=args.resamples or 2000, out=args.out, progress=progress)
+    except RuntimeError as e:
+        print(f"\nAborted: {e}", file=sys.stderr)
+        return 1
+    print(file=sys.stderr)
+    print(json.dumps({k: v for k, v in r.items() if k != "trials"}, indent=1) if args.json else calibrate_mod.render_report(r, env))
     return 0
 
 
@@ -207,6 +259,21 @@ def parser():
     a.add_argument("--json", action="store_true")
     a.set_defaults(fn=cmd_ab)
 
+    cal = sub.add_parser("calibrate", help="measure this host's false-positive rate and detection power with A/A and planted slowdowns")
+    cal.add_argument("--out", help="directory for calibration.json, env.json and report.md")
+    cal.add_argument("--trials", type=int, default=50, help="trials per kind (A/A and each planted effect)")
+    cal.add_argument("--runs", type=int, default=30, help="randomized blocks per trial")
+    cal.add_argument("--warmup", type=int, default=2)
+    cal.add_argument("--effects", default="0.01,0.02,0.05,0.1", help="planted slowdowns as fractions")
+    cal.add_argument("--target-ms", type=float, default=100, help="approximate workload duration")
+    cal.add_argument("--levels", default="0.95,0.99", help="confidence levels to score")
+    cal.add_argument("--n-values", default="10,20", help="also re-score with only the first n blocks")
+    cal.add_argument("--resamples", type=int, help="bootstrap resamples (default 2000, or the saved value with --rescore)")
+    cal.add_argument("--seed", type=int)
+    cal.add_argument("--rescore", metavar="FILE", nargs="+", help="re-score saved calibration.json files (pooled) instead of running")
+    cal.add_argument("--json", action="store_true")
+    cal.set_defaults(fn=cmd_calibrate)
+
     m = sub.add_parser("compare", help="compare two result files")
     m.add_argument("baseline")
     m.add_argument("candidate")
@@ -224,7 +291,7 @@ def parser():
     e.set_defaults(fn=cmd_export)
 
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")
