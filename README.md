@@ -73,7 +73,7 @@ benchsane install-skill                 # .claude/skills/benchsane
 benchsane install-skill --dir .agents/skills
 ```
 
-**MCP.** Use this when a client can't use Skills or the agent has no shell. The server uses stdio and offers five tools: `kb_search`, `kb_get`, `doctor`, `capture_env`, `compare`. None can run a command or change the system.
+**MCP.** Use this when a client can't use Skills or the agent has no shell. The server uses stdio and offers six tools: `kb_search`, `kb_get`, `doctor`, `capture_env`, `compare`, `verify_evidence`. None can run a command or change the system.
 
 ```json
 {

@@ -17,7 +17,7 @@ def test_stdio_roundtrip():
             async with ClientSession(r, w) as s:
                 await s.initialize()
                 names = {t.name for t in (await s.list_tools()).tools}
-                assert names == {"kb_search", "kb_get", "doctor", "capture_env", "compare"}
+                assert names == {"kb_search", "kb_get", "doctor", "capture_env", "compare", "verify_evidence"}
                 found = await s.call_tool("kb_search", {"query": "coordinated omission"})
                 assert "latency.coordinated-omission" in found.content[0].text
                 doc = await s.call_tool("doctor", {})

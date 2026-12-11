@@ -18,6 +18,17 @@ Use the `benchsane` CLI if it's on PATH. Otherwise use `uvx benchsane ...`, or t
 7. **Find the limiter.** Watch it during a run with vmstat, pidstat, perf or nvidia-smi. A number you can't explain isn't finished.
 8. **Report.** Use the generated report: absolute values and ratio, CI, n, host, commit, warnings.
 
+## Before you claim a speedup
+
+Applies to any "faster", "N% less time" or "Nx" in a commit message, PR description, changelog or reply.
+
+1. Measure it first: steps 5 and 6 above, on the base and the changed code. No run, no claim. Describe the change without a speed claim instead.
+2. Claim only what the verdict says. `faster` lets you state the measured change with its interval. `no-detectable-difference` or `below-threshold` means you say exactly that, not "slightly faster".
+3. Attach the evidence: `benchsane export bench/runs/<date>-<name>/samples.json --to evidence`, and paste the output under the claim. Keep `samples.json` where a reviewer can get it.
+4. Say what the benchmark doesn't cover (other inputs, other machines, production load).
+
+When you review someone else's speed claim, run `benchsane evidence verify <file with the PR text> --samples <samples.json>` (or the `verify_evidence` MCP tool). A claim with no block is unverified, not false.
+
 ## Rules
 
 - Never state a number that isn't in a captured run. Never estimate a performance figure and present it as measured.

@@ -7,6 +7,7 @@ import sys
 from . import capture as capture_mod
 from . import compare as compare_mod
 from . import doctor as doctor_mod
+from . import evidence as evidence_mod
 from . import kb as kb_mod
 
 
@@ -75,6 +76,23 @@ def build():
             if os.path.lexists(sibling):
                 _check_in_scope(sibling, roots)
         return compare_mod.compare(baseline_path, candidate_path, select_baseline, select_candidate, min_effect)
+
+    @server.tool()
+    def verify_evidence(text: str, samples_path: str | None = None) -> list[dict]:
+        """Check benchsane-evidence blocks found in text (a PR body, comment or file contents you pass in).
+        Without samples_path: structure and internal consistency. With samples_path (a samples.json inside the
+        allowed directories, as for compare): also checks the sample hash and recomputes the numbers.
+        Returns one report per block with ok, problems, warnings and the block's claim. Runs nothing."""
+        result = None
+        if samples_path:
+            _check_in_scope(samples_path, _allowed_roots())
+            import json
+            with open(samples_path, encoding="utf-8") as f:
+                result = json.load(f)
+        blocks = evidence_mod.find(text)
+        if not blocks:
+            raise ValueError(f"no {evidence_mod.FENCE} block found in the text")
+        return [dict(evidence_mod.verify(b, result), claim=b.get("claim")) for b in blocks]
 
     return server
 
