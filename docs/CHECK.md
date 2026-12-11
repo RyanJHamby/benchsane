@@ -28,6 +28,12 @@ Verdicts against a claim use 99% intervals, and verdicts for a claim use 95%. A 
 
 Verdicts against a claim are only issued on a calibrated host. That means Linux, where GitHub-hosted runners passed the false-alarm gate in the December 2026 calibration, or any host whose own `calibration.json` you pass with `--calibration` and whose A/A false-positive rate at 99% is at most 1%. Elsewhere they are reported as `inconclusive`, and the reason names the verdict that was withheld.
 
+## In CI
+
+The Action's `mode: claim` runs `check` on a pull request. It reads the claim from the PR description, or from the `claim` input, and measures `command` on the PR's base and head commits. It writes the summary and evidence block to the job summary and sets the `verdict` and `report` outputs. If the description makes no speed claim, nothing is measured and `verdict` is `no-claim`. The PR description only reaches benchsane as a file, never through the shell. See [action/claim.workflow.yml](action/claim.workflow.yml), which needs `fetch-depth: 0`.
+
+To post the report as a PR comment, add a step that runs `gh pr comment "$PR" --body-file "${{ steps.benchsane.outputs.report }}"` with `pull-requests: write`. Only do this on `pull_request` (not `pull_request_target`), so fork PRs never get a write token alongside their own code.
+
 ## Output
 
 The text output is a short summary followed by an evidence block (see [EVIDENCE.md](EVIDENCE.md)) whose `rerun` repeats the check. `--json` prints the `benchsane.check/v1` record (`benchsane schema check`). With `--fail`, the exit code is 4 when the verdict is against the claim.

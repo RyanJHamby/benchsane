@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- The GitHub Action gains `mode: claim`: it reads the speed claim from the PR description (or the `claim` input), runs `benchsane check` on the PR's base and head, writes the verdict and evidence block to the job summary, and sets `verdict` and `report` outputs. Example workflow in `docs/action/claim.workflow.yml`. The default `mode: compare` is unchanged.
 - `benchsane check --base REF --cmd CMD --claim "2x faster"` (or `--claim-from pr.md`): runs the command on two git refs in temporary worktrees and returns a claim verdict (supported, smaller-than-claimed, not-supported, contradicted, inconclusive, below-detection-floor) with an evidence block. Verdicts against a claim use 99% intervals and are only issued on calibrated hosts. New schema `benchsane.check/v1`. See `docs/CHECK.md`.
 - `ab` can run each arm in its own directory (`run_ab(..., cwds=(base_dir, head_dir))`).
 - `benchsane claims FILE`: lists the speed claims in a PR body or commit message, with direction and, when the text states a single value, the claimed time ratio. Rule-based (`benchsane.claims`), scored on a hand-labelled corpus of 320 public PR sentences in `tests/data/`.

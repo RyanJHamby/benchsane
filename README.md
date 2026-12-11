@@ -94,6 +94,22 @@ benchsane install-skill --dir .agents/skills
 
 ## In CI
 
+Check the speed claim in each pull request's description by running your benchmark on the PR's base and head commits:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- uses: RyanJHamby/benchsane@v0
+  with:
+    mode: claim
+    command: python bench/run.py
+```
+
+The verdict and an evidence block go to the job summary, and the `report` output points to them as Markdown if you want to post a comment. A full workflow is in [docs/action/claim.workflow.yml](docs/action/claim.workflow.yml), and the verdicts are explained in [docs/CHECK.md](docs/CHECK.md). Run it on Linux runners: verdicts against a claim are withheld elsewhere.
+
+Or compare two result files you already have:
+
 ```yaml
 - uses: RyanJHamby/benchsane@v0
   with:
