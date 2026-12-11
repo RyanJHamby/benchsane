@@ -20,6 +20,10 @@ def _pct(sorted_xs, q):
     return sorted_xs[lo] + (sorted_xs[hi] - sorted_xs[lo]) * (i - lo)
 
 
+CI_METHODS = {"bootstrap": "percentile_bootstrap", "sign": "sign_test_exact"}
+CI_METHOD_KEYS = {v: k for k, v in CI_METHODS.items()}
+
+
 def sign_ci(xs, level=0.95):
     """Exact distribution-free interval for the median of xs, from order statistics (sign-test inversion).
 
@@ -52,8 +56,9 @@ def ratio_ci(a, b, paired=False, level=0.95, resamples=5000, seed=1, method="boo
             raise ValueError("the sign interval needs paired samples of equal length")
         logs = [math.log(y / x) for x, y in zip(a, b)]
         lo, hi, achieved = sign_ci(logs, level)
-        return {"ratio": math.exp(st.median(logs)), "lo": math.exp(lo) if lo > -math.inf else 0.0,
-                "hi": math.exp(hi) if hi < math.inf else math.inf, "level": level, "paired": True,
+        if lo == -math.inf:  # too few pairs for this level: report the full range and the coverage it really has
+            lo, hi, achieved = min(logs), max(logs), 1 - 2 / 2 ** len(logs)
+        return {"ratio": math.exp(st.median(logs)), "lo": math.exp(lo), "hi": math.exp(hi), "level": level, "paired": True,
                 "method": "sign", "achieved_level": achieved}
     if method != "bootstrap":
         raise ValueError(f"unknown interval method {method!r}")
@@ -68,7 +73,8 @@ def ratio_ci(a, b, paired=False, level=0.95, resamples=5000, seed=1, method="boo
         point = st.median(b) / st.median(a)
         boots = sorted(st.median(rng.choices(b, k=len(b))) / st.median(rng.choices(a, k=len(a))) for _ in range(resamples))
     alpha = (1 - level) / 2
-    return {"ratio": point, "lo": _pct(boots, alpha), "hi": _pct(boots, 1 - alpha), "level": level, "paired": paired}
+    return {"ratio": point, "lo": _pct(boots, alpha), "hi": _pct(boots, 1 - alpha), "level": level, "paired": paired,
+            "method": "bootstrap"}
 
 
 def verdict(ci, min_effect=0.01):

@@ -25,7 +25,7 @@ v0.1 is early. Here is what it doesn't do yet, with the riskiest gaps first. Con
 | `nvidia-smi` parsing | Untested on a real GPU | Test on a GPU instance |
 | Windows | `ab` uses `os.wait4`, so it won't work there. `doctor` is minimal | Decide whether Windows matters at all |
 | `ab` measures only wall time plus rusage | No perf counters | Add optional `perf stat` capture |
-| Bootstrap at low n | Percentile bootstrap intervals can be narrow on small samples | The false-positive test uses simulated normal data only. Check it on real A/A runs |
+| Bootstrap at low n | Percentile bootstrap intervals ran narrow on real A/A runs (GitHub runners, Dec 2026) | `ab` now defaults to the exact sign-test interval. `compare` (unpaired) still uses the bootstrap |
 | No multi-comparison correction | A suite of many benchmarks will show false hits | Add when `compare` handles suites |
 | Unverified cards | Some could be wrong | Upgrade as you use them, and date the checks |
 | Card staleness | Versions and tool state go out of date | Add a `verified:` date, and a scheduled link check |

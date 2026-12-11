@@ -5,7 +5,7 @@ tags: statistics, reporting, all
 status: unverified
 source: https://gernot-heiser.org/benchmarking-crimes.html
 
-Timing data is usually skewed and often multimodal, so mean ± stddev can mislead. Report median plus a bootstrap CI on the ratio, and keep raw samples to re-analyze later. Averages without variance are a benchmarking crime. Rule of thumb from Heiser for tightly controlled systems work: expect under 0.1% stddev, and be concerned above 1%; many real workloads won't reach that, so measure your own floor.
+Timing data is usually skewed and often multimodal, so mean ± stddev can mislead. Report median plus a CI on the ratio (for paired runs, an exact sign-test interval for the median ratio never runs narrow; a percentile bootstrap can at small n), and keep raw samples to re-analyze later. Averages without variance are a benchmarking crime. Rule of thumb from Heiser for tightly controlled systems work: expect under 0.1% stddev, and be concerned above 1%; many real workloads won't reach that, so measure your own floor.
 
 ## stats.ratio — Effects are ratios against the baseline
 tags: statistics, reporting, all

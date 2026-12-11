@@ -19,7 +19,7 @@ import time
 from . import formats
 from .ab import _run_once
 from .capture import capture
-from .stats import ratio_ci, wilson
+from .stats import CI_METHOD_KEYS, CI_METHODS, ratio_ci, wilson
 
 SCHEMA_CALIBRATION = "benchsane.calibration/v1"
 WORKLOAD = "import sys\nx = 0\nfor i in range(int(sys.argv[1])):\n    x += i * i\n"
@@ -66,9 +66,6 @@ def run_trial(iterations, effect, runs, warmup, rng):
         t = {arm: _run_once(argv[arm], False, env)["process.wall_time"] for arm in order}
         pairs.append([t["baseline"], t["candidate"]])
     return pairs
-
-
-CI_METHODS = {"bootstrap": "percentile_bootstrap", "sign": "sign_test_exact"}
 
 
 def _call(pairs, level, resamples, seed, method="bootstrap"):
@@ -174,7 +171,7 @@ def rescore(result, levels=None, resamples=None, n_values=None, method=None):
     d = result["design"]
     levels = tuple(levels or d["levels"])
     resamples = resamples or d["resamples"]
-    method = method or {v: k for k, v in CI_METHODS.items()}[d["ci_method"]]
+    method = method or CI_METHOD_KEYS[d["ci_method"]]
     new = dict(result, results=score(result["trials"], levels, resamples, n_values, method), created_at=formats.now(), tool=formats.tool())
     new["design"] = dict(d, levels=list(levels), resamples=resamples, ci_method=CI_METHODS[method])
     return new

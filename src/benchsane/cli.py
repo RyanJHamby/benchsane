@@ -63,7 +63,8 @@ def cmd_ab(args):
 
     try:
         r, env = ab_mod.run_ab(args.a, None if args.aa else args.b, runs=args.runs, warmup=args.warmup, seed=args.seed, out=args.out,
-                               shell=args.shell, env_pad=args.env_pad, cpus=cpus, min_effect=args.min_effect, redact=args.redact_commands, progress=progress)
+                               shell=args.shell, env_pad=args.env_pad, cpus=cpus, min_effect=args.min_effect, redact=args.redact_commands, progress=progress,
+                               ci_method=args.ci_method)
     except RuntimeError as e:
         print(f"\nAborted: {e}", file=sys.stderr)
         return 1
@@ -298,6 +299,8 @@ def parser():
     a.add_argument("--cpus", help="pin to CPUs, e.g. 2,3 (Linux)")
     a.add_argument("--min-effect", type=float, default=0.01)
     a.add_argument("--redact-commands", action="store_true", help="leave command strings out of outputs")
+    a.add_argument("--ci-method", choices=["sign", "bootstrap"], default="sign",
+                   help="interval for the median paired ratio: exact sign test (default) or percentile bootstrap")
     a.add_argument("--json", action="store_true")
     a.set_defaults(fn=cmd_ab)
 

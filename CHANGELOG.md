@@ -11,6 +11,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - The bundled Skill now tells agents to measure before claiming a speedup, claim only what the verdict supports, and attach an evidence block. The MCP server gains a read-only `verify_evidence` tool.
 
 ### Changed
+- `ab` now uses the exact sign-test interval by default (`--ci-method bootstrap` for the old behaviour). Calibration on GitHub runners showed the percentile bootstrap running slightly narrow. Results, comparisons and evidence blocks name the method in `comparison.ci.method` (`sign_test_exact` or `percentile_bootstrap`), and `evidence verify --samples` recomputes with that method. With too few blocks for the requested level, `ab` reports the full range of ratios and warns about the coverage it actually has.
 - Renamed the project and package to `benchsane`; environment variables are now `BENCHSANE_KB_PATH` and `BENCHSANE_PAD`; the console scripts are `benchsane` and `benchsane-mcp`; schema ids are `benchsane.<name>/v1`.
 - Minimum Python is now 3.10.
 - The version now lives only in `src/benchsane/__init__.py`.
