@@ -88,3 +88,9 @@ Corpus: 320 sentences from public PR bodies found through GitHub search (see tes
 Test-split result, scored once: precision 0.962, recall 0.735, direction correct 25/25, magnitude correct 3/4, plus one magnitude read where the label has none (a sentence giving two run results). That run showed `predict\w*` in the speculation filter matching "predictions". After fixing it: precision 0.964, recall 0.794. Dev after tuning: precision 1.00, recall 0.86.
 
 Most claims in the wild have no single number: 7 of 57 dev claims and 4 of 34 test claims do. So `check` must give direction-only verdicts for most claims and keep "smaller-than-claimed" for the minority. Only 3 dev claims say "slower", so slower-claim recall is barely tested. The pytest floors (dev P>=0.95 R>=0.82, test P>=0.90 R>=0.75) sit just under these numbers to catch regressions.
+
+## 2026-12-11 18:00 UTC (stacked on agent/claims)
+
+`benchsane check` is the core of the launch. It checks out base and head as detached worktrees in a temp dir, runs the same command in each through `ab` (which can now take a cwd per arm), and computes 95% and 99% sign intervals. `judge()` applies the verdict table from the plan doc. One choice the plan left open: `supported` also needs the claimed size to be inside the 99% interval, so a "10x faster" claim backed by a measured 2x reads `smaller-than-claimed`, not `supported`.
+
+Verdicts against a claim are withheld (reported as inconclusive, with the withheld verdict named) unless the host is Linux or a calibration file shows FPR at 99% <= 1%. That follows the Dec 11 gate reading: both Linux runner types pass, macOS doesn't. A direction-only claim can never be `smaller-than-claimed` or `not-supported`, only supported, contradicted or inconclusive. The end-to-end test uses a temp repo whose head sleeps 20 ms against the base's 60 ms. That's a functional test, not a calibration.

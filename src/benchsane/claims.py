@@ -118,7 +118,12 @@ def extract(text):
 
 
 def parse_claim(text):
-    """An explicit claim such as "2x faster", "15% faster" or "1.3x slower" -> classify() result; raises if unclear."""
+    """An explicit claim such as "2x faster", "15% faster" or "1.3x slower" -> classify() result; raises if unclear.
+
+    A bare "faster" or "slower" is a direction-only claim.
+    """
+    if text.strip().lower() in ("faster", "slower"):
+        return {"claim": True, "direction": text.strip().lower(), "ratio": None, "basis": "explicit_direction"}
     c = classify(text)
     if not c["claim"] or c["ratio"] is None:
         raise ValueError(f"can't read a single speed claim from {text!r}; try '2x faster' or '15% faster'")

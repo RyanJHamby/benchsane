@@ -4,12 +4,14 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 from importlib import resources
 
 from . import __version__
 from . import ab as ab_mod
 from . import calibrate as calibrate_mod
+from . import check as check_mod
 from . import claims as claims_mod
 from . import plan as plan_mod
 from . import capture as capture_mod
@@ -208,6 +210,40 @@ def cmd_evidence(args):
     return 0 if all(r["ok"] for r in reports) else 1
 
 
+def cmd_check(args):
+    try:
+        if args.claim:
+            claim = dict(claims_mod.parse_claim(args.claim), text=args.claim)
+        else:
+            with open(args.claim_from, encoding="utf-8") as f:
+                found = claims_mod.extract(f.read())
+            if not found:
+                print(f"No speed claim found in {args.claim_from}; nothing to check.", file=sys.stderr)
+                return 1
+            claim = next((c for c in found if c["ratio"] is not None), found[0])
+        calibration = None
+        if args.calibration:
+            with open(args.calibration, encoding="utf-8") as f:
+                calibration = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+
+    def progress(i, n):
+        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+
+    try:
+        c = check_mod.run_check(args.cmd, args.base, args.head, claim, runs=args.runs, warmup=args.warmup, setup=args.setup,
+                                seed=args.seed, calibration=calibration, out=args.out, progress=progress)
+    except (RuntimeError, subprocess.CalledProcessError) as e:
+        detail = getattr(e, "stderr", None) or ""
+        print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
+        return 1
+    print(file=sys.stderr)
+    print(json.dumps(c, indent=1) if args.json else check_mod.render(c))
+    return 4 if args.fail and c["verdict"] in check_mod.ACCUSING else 0
+
+
 def cmd_claims(args):
     if args.file == "-":
         text = sys.stdin.read()
@@ -359,6 +395,23 @@ def parser():
     cal.add_argument("--json", action="store_true")
     cal.set_defaults(fn=cmd_calibrate)
 
+    ck = sub.add_parser("check", help="run a benchmark on two git refs and judge a speed claim against the data")
+    ck.add_argument("--cmd", required=True, help="benchmark command, run in each ref's worktree")
+    ck.add_argument("--base", required=True, help="baseline ref, e.g. origin/main")
+    ck.add_argument("--head", default="HEAD", help="candidate ref (default HEAD)")
+    g = ck.add_mutually_exclusive_group(required=True)
+    g.add_argument("--claim", help='explicit claim, e.g. "2x faster" or "15%% faster"')
+    g.add_argument("--claim-from", metavar="FILE", help="read the claim from a PR body or commit message")
+    ck.add_argument("--setup", help="shell command run once in each worktree before measuring (e.g. a build)")
+    ck.add_argument("--runs", type=int, default=30)
+    ck.add_argument("--warmup", type=int, default=2)
+    ck.add_argument("--seed", type=int)
+    ck.add_argument("--calibration", metavar="FILE", help="this host's calibration.json (detection floor; allows verdicts off Linux)")
+    ck.add_argument("--out", help="directory for samples.json, env.json and report.md")
+    ck.add_argument("--fail", action="store_true", help="exit 4 when the verdict is against the claim")
+    ck.add_argument("--json", action="store_true")
+    ck.set_defaults(fn=cmd_check)
+
     cl = sub.add_parser("claims", help="list the speed claims in a PR body or commit message (rule-based)")
     cl.add_argument("file", help="text file, or - for stdin")
     cl.add_argument("--json", action="store_true")
@@ -400,7 +453,7 @@ def parser():
     v.set_defaults(fn=cmd_evidence)
 
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")
