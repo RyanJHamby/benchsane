@@ -1,4 +1,5 @@
 import random
+
 import pytest
 
 from benchsane.stats import drift, ratio_ci, summary, verdict
