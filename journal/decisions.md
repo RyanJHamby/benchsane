@@ -94,3 +94,7 @@ Most claims in the wild have no single number: 7 of 57 dev claims and 4 of 34 te
 `benchsane check` is the core of the launch. It checks out base and head as detached worktrees in a temp dir, runs the same command in each through `ab` (which can now take a cwd per arm), and computes 95% and 99% sign intervals. `judge()` applies the verdict table from the plan doc. One choice the plan left open: `supported` also needs the claimed size to be inside the 99% interval, so a "10x faster" claim backed by a measured 2x reads `smaller-than-claimed`, not `supported`.
 
 Verdicts against a claim are withheld (reported as inconclusive, with the withheld verdict named) unless the host is Linux or a calibration file shows FPR at 99% <= 1%. That follows the Dec 11 gate reading: both Linux runner types pass, macOS doesn't. A direction-only claim can never be `smaller-than-claimed` or `not-supported`, only supported, contradicted or inconclusive. The end-to-end test uses a temp repo whose head sleeps 20 ms against the base's 60 ms. That's a functional test, not a calibration.
+
+## 2026-12-11 19:00 UTC (agent/check)
+
+The end-to-end check test failed on the macOS CI cell: 60 vs 20 ms sleeps at 10 blocks came back `inconclusive`, so at least two pairs had flipped. The sign interval at n=10 needs 9 of 10 pairs in one direction. I widened the gap to 150 vs 10 ms at 12 blocks, rather than loosening the assertion. It fits the calibration reading that macOS runners are noisy.
