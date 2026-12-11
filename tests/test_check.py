@@ -44,18 +44,21 @@ def test_detection_floor_from_calibration():
 
 @pytest.fixture
 def repo(tmp_path):
-    """A repo whose bench.py sleeps 60 ms on the base commit and 20 ms on the head commit."""
+    """A repo whose bench.py sleeps 150 ms on the base commit and 10 ms on the head commit.
+
+    The gap is large on purpose: macOS runners showed sleep jitter big enough to flip pairs at 60 vs 20 ms.
+    """
     def git(*a):
         subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
     git("init", "-q")
     git("config", "user.email", "t@example.invalid")
     git("config", "user.name", "t")
     git("config", "commit.gpgsign", "false")
-    (tmp_path / "bench.py").write_text("import time; time.sleep(0.06)\n")
+    (tmp_path / "bench.py").write_text("import time; time.sleep(0.15)\n")
     git("add", ".")
     git("commit", "-qm", "base")
     git("tag", "base")
-    (tmp_path / "bench.py").write_text("import time; time.sleep(0.02)\n")
+    (tmp_path / "bench.py").write_text("import time; time.sleep(0.01)\n")
     git("commit", "-qam", "head")
     return tmp_path
 
@@ -63,14 +66,14 @@ def repo(tmp_path):
 def test_end_to_end_on_two_commits(repo, monkeypatch):
     monkeypatch.setattr(check, "host_calibrated", lambda cal=None: True)
     cmd = f"{sys.executable} bench.py"
-    ok = check.run_check(cmd, "base", "HEAD", {"text": "2x faster", "direction": "faster", "ratio": 0.5}, runs=10, warmup=1, seed=3, repo=str(repo))
+    ok = check.run_check(cmd, "base", "HEAD", {"text": "2x faster", "direction": "faster", "ratio": 0.5}, runs=12, warmup=1, seed=3, repo=str(repo))
     assert ok["verdict"] == "supported", ok["reason"]
-    assert ok["measured"]["ci95"][1] < 0.6  # well over 2x faster
+    assert ok["measured"]["ci95"][1] < 0.5  # well over 2x faster
     schema = json.loads((resources.files("benchsane") / "schemas" / "check.schema.json").read_text())
     jsonschema.validate(ok, schema, format_checker=jsonschema.FormatChecker())
     assert ok["evidence"]["refs"]["base"] != ok["evidence"]["refs"]["head"]
     assert evidence.verify(ok["evidence"])["ok"]
-    wrong = check.run_check(cmd, "HEAD", "base", {"text": "faster", "direction": "faster", "ratio": None}, runs=10, warmup=1, seed=3, repo=str(repo))
+    wrong = check.run_check(cmd, "HEAD", "base", {"text": "faster", "direction": "faster", "ratio": None}, runs=12, warmup=1, seed=3, repo=str(repo))
     assert wrong["verdict"] == "contradicted"
     worktrees = subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True, text=True, check=True).stdout
     assert len(worktrees.strip().splitlines()) == 1  # temporary worktrees removed

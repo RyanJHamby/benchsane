@@ -33,7 +33,7 @@ def repo_with_speedup(path):
     git("config", "user.email", "t@example.invalid")
     git("config", "user.name", "t")
     git("config", "commit.gpgsign", "false")
-    (path / "bench.py").write_text("import time; time.sleep(0.05)\n")
+    (path / "bench.py").write_text("import time; time.sleep(0.15)\n")
     git("add", ".")
     git("commit", "-qm", "base")
     base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path, capture_output=True, text=True, check=True).stdout.strip()
@@ -51,7 +51,7 @@ def run_step(tmp_path, body, claim=""):
     out, summary = tmp_path / "out", tmp_path / "summary"
     env = dict(os.environ, GITHUB_EVENT_PATH=str(event), GITHUB_OUTPUT=str(out), GITHUB_STEP_SUMMARY=str(summary),
                RUNNER_TEMP=str(tmp_path / "rt"), COMMAND=f"{sys.executable} bench.py", SETUP="", CLAIM=claim, BASE=base,
-               RUNS="8", FAIL="false")
+               RUNS="12", FAIL="false")
     (tmp_path / "rt").mkdir()
     p = subprocess.run(["bash", "-e", "-c", claim_script()], cwd=repo, env=env, capture_output=True, text=True, check=False)
     outputs = dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
@@ -61,7 +61,7 @@ def run_step(tmp_path, body, claim=""):
 def test_claim_from_pr_body_is_checked(tmp_path):
     p, outputs, summary = run_step(tmp_path, "Cache the clock.\n\nThis makes bench.py 2x faster.\n$(touch /tmp/pwned)")
     assert p.returncode == 0, p.stderr
-    assert outputs["verdict"] in ("supported", "smaller-than-claimed")  # head is about 5x faster, so 2x is inside or under
+    assert outputs["verdict"] == "supported"  # head is far more than 2x faster (150 vs 10 ms sleeps)
     assert "```benchsane-evidence" in summary
     assert Path(outputs["report"]).read_text().startswith("**benchsane:")
 
