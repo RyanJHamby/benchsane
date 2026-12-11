@@ -52,3 +52,11 @@ Privacy note for #13: free-form flag vars are stored as the first 12 hex charact
 Started the speed-claim-verifier track (plan: calibration gate first, then evidence blocks, agent self-check, PR Action, public index). Built `benchsane calibrate` (PR #51) and draft evidence blocks (PR #52). Written by Claude in a cloud session; Ryan hasn't reviewed either yet.
 
 Pilot (one run in the Claude cloud VM, 4 vCPU, not a GitHub runner, raw data not committed): the first attempt sized a 50 ms target to about 300 ms because a 200k-iteration probe barely outlasted ~20 ms of interpreter startup while tests ran alongside. Fixed by growing the probe until the loop is at least half the target. Second pilot, 10 trials x 20 blocks, 30 ms target: per-arm CV was about 22%, so even a 20% nominal (about 10% effective) planted slowdown was detected in only 1 of 10 trials. Reading: that VM is far too noisy to referee claims, which is exactly what calibration is for; it says nothing yet about GitHub runners. Next: Ryan copies docs/calibration/calibrate.workflow.yml into .github/workflows and runs it; decide the statistic only after those data.
+
+## 2026-12-11 05:15 UTC (at main)
+
+First calibration on GitHub-hosted runners: Actions run 48699042389, 10 shards x 100 trials per kind, 30 blocks, 100 ms Python-loop target, planted 1/2/5/10%. Counts below were pooled from each job's printed report (job logs), because this session's network blocks the artifact host; raw calibration.json files are in the run's artifacts. macOS: 9 of 10 shards had finished.
+
+At n=30, A/A false positives at the 99% level: ubuntu-latest 11/1000 (1.1%), ubuntu-24.04-arm 15/1000 (1.5%), macos-latest 15/900 (1.7%). At 95%: 6.4%, 5.6%, 6.7%, all above the nominal 5%, so the percentile bootstrap of the median of paired log-ratios runs slightly narrow, as suspected on 2026-11-08. Planted 5% detected at 95%: 89.0%, 93.5%, 46.7%; at 99%: 74.8%, 83.4%, 27.8%. ubuntu-latest drew five different CPU models across shards; macOS drew virtual M1 and M2 Pro.
+
+Gate reading: neither runner type meets "FPR at 99% <= 1%"; Linux meets "5% detected >= 80% at n=30" at the 95% level; macOS fails both. Decision pending Ryan: try a more conservative interval and re-score the same raw data before any claim verdicts ship, and restrict claim verdicts to Linux runners for now.
