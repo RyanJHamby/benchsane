@@ -1,0 +1,38 @@
+# Example workflow: copy to .github/workflows/calibrate.yml to measure benchsane's error rates on
+# GitHub-hosted runners. Agents can't add files under .github/, so this lives here until a maintainer copies it.
+# Each shard runs 100 A/A trials and 100 trials per planted effect; 10 shards give 1,000 per runner type.
+# Run it by hand (workflow_dispatch). Public repos pay nothing for these minutes.
+name: calibrate
+on:
+  workflow_dispatch:
+    inputs:
+      trials:
+        description: "Trials per kind, per shard"
+        default: "100"
+permissions:
+  contents: read
+jobs:
+  calibrate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - run: benchsane doctor || true
+      - name: Calibrate
+        run: >
+          benchsane calibrate --out "cal/${{ matrix.os }}-${{ matrix.shard }}"
+          --trials "${{ inputs.trials }}" --runs 30 --effects 0.01,0.02,0.05,0.1
+          --seed "${{ matrix.shard }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calibration-${{ matrix.os }}-${{ matrix.shard }}
+          path: cal/
