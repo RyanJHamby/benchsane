@@ -52,6 +52,9 @@ benchsane ab -a './bench_old' -b './bench_new' --env-pad --out bench/runs/2026-1
 # Compare existing hyperfine, Google Benchmark, pyperf or plain-number files
 benchsane compare old.json new.json --fail-on-regression
 
+# How many blocks do I need to detect a 5% change? Plans from an A/A run or a calibration
+benchsane plan --from bench/runs/2026-11-03-aa/samples.json --effect 0.05
+
 # How often is this host's analysis wrong? A/A runs and planted slowdowns
 benchsane calibrate --out bench/cal/2026-11-03 --trials 50
 

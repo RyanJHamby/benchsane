@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- `benchsane plan --from FILE --effect 0.05`: how many randomized blocks an `ab` run needs to detect a given change, by simulating from A/A noise you've measured (an `ab --aa` samples.json or a calibration.json) with the same sign-test interval `ab` uses. New schema `benchsane.plan/v1`. The bundled Skill tells agents to size runs this way.
 - `benchsane calibrate`: measures this host's A/A false-positive rate and detection power for planted slowdowns, keeps raw paired samples, and can re-score or pool saved runs (`--rescore`). New schema `benchsane.calibration/v1`. See `docs/calibration/`.
 - Evidence blocks (draft `benchsane.evidence/v0`): `export --to evidence` writes a claim's numbers, method, sample hash and rerun command as a fenced block for PR bodies; `benchsane evidence verify` checks blocks for consistency and, with `--samples`, recomputes them. See `docs/EVIDENCE.md`.
 - `calibrate --ci-method sign` and `stats.ratio_ci(..., method="sign")`: an exact order-statistic (sign-test) interval for the median paired ratio, which never runs narrower than its level. Re-scoring a saved run keeps its method unless you pass a new one. The default is still the percentile bootstrap.
