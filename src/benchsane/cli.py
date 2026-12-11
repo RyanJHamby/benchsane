@@ -10,6 +10,7 @@ from importlib import resources
 from . import __version__
 from . import ab as ab_mod
 from . import calibrate as calibrate_mod
+from . import claims as claims_mod
 from . import plan as plan_mod
 from . import capture as capture_mod
 from . import compare as compare_mod
@@ -207,6 +208,24 @@ def cmd_evidence(args):
     return 0 if all(r["ok"] for r in reports) else 1
 
 
+def cmd_claims(args):
+    if args.file == "-":
+        text = sys.stdin.read()
+    else:
+        with open(args.file, encoding="utf-8") as f:
+            text = f.read()
+    found = claims_mod.extract(text)
+    if args.json:
+        print(json.dumps(found, indent=1))
+    else:
+        for c in found:
+            size = "no single magnitude" if c["ratio"] is None else f"time ratio {c['ratio']:.3g}" + (" (percent: ambiguous)" if c["basis"] == "ambiguous_percent" else "")
+            print(f"- {c['direction']}, {size}: {c['text']}")
+        if not found:
+            print("No speed claims found.")
+    return 0 if found else 1
+
+
 def cmd_plan(args):
     docs = []
     for path in args.from_files:
@@ -339,6 +358,11 @@ def parser():
     cal.add_argument("--rescore", metavar="FILE", nargs="+", help="re-score saved calibration.json files (pooled) instead of running")
     cal.add_argument("--json", action="store_true")
     cal.set_defaults(fn=cmd_calibrate)
+
+    cl = sub.add_parser("claims", help="list the speed claims in a PR body or commit message (rule-based)")
+    cl.add_argument("file", help="text file, or - for stdin")
+    cl.add_argument("--json", action="store_true")
+    cl.set_defaults(fn=cmd_claims)
 
     pl = sub.add_parser("plan", help="how many blocks an A/B needs to detect an effect, from A/A noise you've measured")
     pl.add_argument("--from", dest="from_files", metavar="FILE", nargs="+", required=True,
