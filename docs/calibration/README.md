@@ -14,6 +14,7 @@ Raw paired samples go into `calibration.json`, so the statistic can be changed a
 ```bash
 benchsane calibrate --out cal/2026-12-10-laptop --trials 50     # run
 benchsane calibrate --rescore cal/2026-12-10-laptop/calibration.json --levels 0.99 --n-values 10,20
+benchsane calibrate --rescore cal/2026-12-10-laptop/calibration.json --ci-method sign
 ```
 
 ## Why it exists

@@ -125,3 +125,18 @@ def test_size_workload_grows_probe_past_startup_jitter(monkeypatch):
     assert measured_startup == startup
     assert calls[-1] * per_iter >= 0.05  # the final probe ran long enough to swamp the jitter
     assert iterations == pytest.approx(1_000_000, rel=0.1)
+
+
+def test_rescore_with_sign_interval_records_method_and_is_no_bolder():
+    trials = {"aa": [synthetic(0, 30, s) for s in range(80)], "0.05": [synthetic(0.05, 30, 500 + s) for s in range(20)]}
+    saved = {"schema": cal.SCHEMA_CALIBRATION, "tool": "t", "created_at": "c", "trials": trials,
+             "design": {"levels": [0.95, 0.99], "resamples": 300, "ci_method": "percentile_bootstrap", "iterations": 1,
+                        "target_seconds": 0.1, "startup_seconds": 0.01, "trials": 80, "runs": 30, "warmup_rounds": 0,
+                        "seed": 0, "statistic": "median_of_paired_ratios"}}
+    boot = cal.rescore(saved)
+    sign = cal.rescore(saved, method="sign")
+    assert sign["design"]["ci_method"] == "sign_test_exact"
+    assert cal.rescore(sign)["design"]["ci_method"] == "sign_test_exact"  # saved method is kept
+    b, s = boot["results"]["by_n"]["30"], sign["results"]["by_n"]["30"]
+    assert s["aa"]["0.99"]["hits"] <= b["aa"]["0.99"]["hits"] + 1
+    assert "sign-test" in cal.render_report(sign)

@@ -1,4 +1,5 @@
 import random
+import pytest
 
 from benchsane.stats import drift, ratio_ci, summary, verdict
 
@@ -65,3 +66,33 @@ def test_drift():
 
 def test_summary():
     assert summary([1, 2, 3])["median"] == 2
+
+
+def test_sign_ci_matches_binomial_tables():
+    from benchsane.stats import sign_ci
+    xs = list(range(30))
+    lo, hi, achieved = sign_ci(xs, 0.95)  # n=30: 10th and 21st order statistics, 95.7% coverage
+    assert (lo, hi) == (9, 20) and achieved == pytest.approx(0.9572, abs=1e-4)
+    lo, hi, achieved = sign_ci(xs, 0.99)  # n=30: 8th and 23rd, 99.48%
+    assert (lo, hi) == (7, 22) and achieved == pytest.approx(0.9948, abs=1e-4)
+    assert sign_ci([1, 2, 3, 4, 5], 0.95)[:2] == (float("-inf"), float("inf"))  # n=5 can't reach 95%
+
+
+def test_sign_interval_is_never_narrower_than_its_level_on_aa_noise():
+    import math
+    hits = 0
+    for s in range(400):
+        a, b = noisy(1.0, 30, s), noisy(1.0, 30, 10_000 + s)
+        ci = ratio_ci(a, b, paired=True, level=0.99, method="sign")
+        hits += not (ci["lo"] <= 1 <= ci["hi"])
+        assert ci["method"] == "sign" and ci["achieved_level"] >= 0.99
+    assert hits <= 6  # expected about 0.5% of 400; 6 is well above that
+    slow = ratio_ci(noisy(1.0, 30, 1), noisy(1.1, 30, 2), paired=True, method="sign")
+    assert slow["lo"] > 1 and math.isclose(slow["ratio"], 1.1, rel_tol=0.02)
+
+
+def test_sign_interval_rejects_unpaired_and_unknown_methods():
+    with pytest.raises(ValueError):
+        ratio_ci([1.0, 2.0], [1.0, 2.0], paired=False, method="sign")
+    with pytest.raises(ValueError):
+        ratio_ci([1.0, 2.0], [1.0, 2.0], paired=True, method="magic")

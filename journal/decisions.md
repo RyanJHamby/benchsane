@@ -60,3 +60,13 @@ First calibration on GitHub-hosted runners: Actions run 48699042389, 10 shards x
 At n=30, A/A false positives at the 99% level: ubuntu-latest 11/1000 (1.1%), ubuntu-24.04-arm 15/1000 (1.5%), macos-latest 15/900 (1.7%). At 95%: 6.4%, 5.6%, 6.7%, all above the nominal 5%, so the percentile bootstrap of the median of paired log-ratios runs slightly narrow, as suspected on 2026-11-08. Planted 5% detected at 95%: 89.0%, 93.5%, 46.7%; at 99%: 74.8%, 83.4%, 27.8%. ubuntu-latest drew five different CPU models across shards; macOS drew virtual M1 and M2 Pro.
 
 Gate reading: neither runner type meets "FPR at 99% <= 1%"; Linux meets "5% detected >= 80% at n=30" at the 95% level; macOS fails both. Decision pending Ryan: try a more conservative interval and re-score the same raw data before any claim verdicts ship, and restrict claim verdicts to Linux runners for now.
+
+## 2026-12-11 14:15 UTC (at 2de3e33)
+
+Ryan allowed the artifact host and the raw files from run 48699042389 downloaded: 29 of 30 shards (macos-latest shard 5 has no artifact). Re-scoring the pooled raw trials with the current percentile bootstrap gives A/A false positives at 99% of 1.3% (ubuntu-latest), 1.4% (arm) and 1.8% (macOS), close to the log-derived 1.1/1.5/1.7%; the small shifts come from bootstrap seeds, which restart in each shard but not in a pooled re-score.
+
+Tried an exact sign-test interval for the median paired log-ratio (order statistics, no bootstrap, coverage at least the nominal level for independent pairs) on the same raw data, n=30. A/A false positives at 99%: ubuntu-latest 1/1000 (0.1%), ubuntu-24.04-arm 5/1000 (0.5%), macos-latest 6/900 (0.7%); at 95%: 4.7%, 3.8%, 4.9%, so it no longer runs narrow. Planted 5% (about 4.5% effective) detected at 95%: 85.6%, 90.1%, 39.9%; at 99%: 60.9%, 72.6%, 16.7%. Minimum detectable effect at 80% power, 95% level: 4.3%, 4.1%, 7.4%.
+
+Gate reading with the sign interval: both Linux runner types meet "FPR at 99% <= 1%" (Wilson upper bounds 0.6% and 1.2%; arm's bound straddles the gate) and "planted 5% detected >= 80% at n=30" at the 95% level. macOS still fails power. The price is power at 99%, so the plan's split fits: claim support ("faster", "slower") at 95%, the accusing verdicts ("not-supported", "contradicted") at 99%.
+
+Added the sign interval as an opt-in method (calibrate --ci-method sign, ratio_ci method="sign"); ab and evidence blocks still use the bootstrap. Proposed next: make sign the default for ab's paired comparison and record the method in evidence blocks, Linux-only claim verdicts, then claims.py. Not decided yet; Ryan to review.

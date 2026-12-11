@@ -98,7 +98,7 @@ def cmd_calibrate(args):
         except ValueError as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
-        r = calibrate_mod.rescore(merged, levels, args.resamples, n_values)
+        r = calibrate_mod.rescore(merged, levels, args.resamples, n_values, args.ci_method)
         print(json.dumps({k: v for k, v in r.items() if k != "trials"}, indent=1) if args.json else calibrate_mod.render_report(r))
         return 0
     if not args.out:
@@ -117,7 +117,8 @@ def cmd_calibrate(args):
     try:
         r, env = calibrate_mod.calibrate(trials=args.trials, runs=args.runs, warmup=args.warmup, effects=_floats(args.effects),
                                          target_seconds=args.target_ms / 1000, levels=levels, n_values=n_values, seed=args.seed,
-                                         resamples=args.resamples or 2000, out=args.out, progress=progress)
+                                         resamples=args.resamples or 2000, out=args.out, progress=progress,
+                                         method=args.ci_method or "bootstrap")
     except RuntimeError as e:
         print(f"\nAborted: {e}", file=sys.stderr)
         return 1
@@ -310,6 +311,8 @@ def parser():
     cal.add_argument("--levels", default="0.95,0.99", help="confidence levels to score")
     cal.add_argument("--n-values", default="10,20", help="also re-score with only the first n blocks")
     cal.add_argument("--resamples", type=int, help="bootstrap resamples (default 2000, or the saved value with --rescore)")
+    cal.add_argument("--ci-method", choices=["bootstrap", "sign"],
+                     help="interval for the median paired ratio (default bootstrap, or the saved method with --rescore)")
     cal.add_argument("--seed", type=int)
     cal.add_argument("--rescore", metavar="FILE", nargs="+", help="re-score saved calibration.json files (pooled) instead of running")
     cal.add_argument("--json", action="store_true")
