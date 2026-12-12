@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- The GitHub Action gains a bench mode, a drop-in for github-action-benchmark: keep `tool` and `output-file-path`, move the benchmark command into `run`, and the Action runs `benchsane bench` on the PR's base and head and writes the verdict table to the job summary. Outputs `slower`, `faster`, `report`, `json`. `fail-on-alert` is accepted as a synonym of `fail-on-regression`. Guide: `docs/MIGRATING.md`; example: `docs/action/bench.workflow.yml`.
 - `benchsane bench --tool go --run "go test -bench . | tee out.txt" --output out.txt --base origin/main`: runs your existing benchmark suite on base and PR alternately, on the same machine, and gives each benchmark a verdict (slower, faster, below-threshold, no-detectable-difference) from exact sign-test intervals, Holm-corrected across the suite. Same `tool` names and output files as github-action-benchmark. The default run count grows with suite size, because below `bench.min_blocks(m)` runs nothing can be flagged. `--aa` runs base against itself; `--max-minutes` caps the time; `--fail-on-regression` exits 4. New schema `benchsane.bench/v1`.
 - `benchsane.suites`: reads benchmark output in the formats github-action-benchmark supports (`cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `customSmallerIsBetter`, `customBiggerIsBetter`), with the same tool names. It's checked against that project's own fixtures.
 - The GitHub Action gains `mode: claim`: it reads the speed claim from the PR description (or the `claim` input), runs `benchsane check` on the PR's base and head, writes the verdict and evidence block to the job summary, and sets `verdict` and `report` outputs. Example workflow in `docs/action/claim.workflow.yml`. The default `mode: compare` is unchanged.
@@ -18,6 +19,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - The bundled Skill now tells agents to measure before claiming a speedup, claim only what the verdict supports, and attach an evidence block. The MCP server gains a read-only `verify_evidence` tool.
 
 ### Changed
+- The Action's `mode` now defaults to `auto`: bench when `tool` is set, otherwise compare as before. `runs` now defaults to empty (bench picks 10 or more by suite size; claim mode still uses 30).
 - `ab` now uses the exact sign-test interval by default (`--ci-method bootstrap` for the old behaviour). Calibration on GitHub runners showed the percentile bootstrap running slightly narrow. Results, comparisons and evidence blocks name the method in `comparison.ci.method` (`sign_test_exact` or `percentile_bootstrap`), and `evidence verify --samples` recomputes with that method. With too few blocks for the requested level, `ab` reports the full range of ratios and warns about the coverage it actually has.
 - Renamed the project and package to `benchsane`; environment variables are now `BENCHSANE_KB_PATH` and `BENCHSANE_PAD`; the console scripts are `benchsane` and `benchsane-mcp`; schema ids are `benchsane.<name>/v1`.
 - Minimum Python is now 3.10.

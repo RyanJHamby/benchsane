@@ -1,12 +1,30 @@
 name: benchsane
-description: Check speed claims in pull requests against measurements, or compare benchmark results soundly.
+description: Run your benchmark suite on the PR and its base, interleaved on one runner, and report only the changes that are real.
 branding:
   icon: activity
   color: orange
 inputs:
   mode:
-    description: "compare (two result files) or claim (check the PR's speed claim by running a command on base and head)"
-    default: compare
+    description: "auto (bench when tool is set, else compare), bench (run your suite on base and head), compare (two result files) or claim (check the PR's speed claim)"
+    default: auto
+  tool:
+    description: "bench mode: output format, same names as github-action-benchmark (cargo, go, benchmarkjs, pytest, googlecpp, catch2, customSmallerIsBetter, customBiggerIsBetter)"
+    default: ""
+  output-file-path:
+    description: "bench mode: file your benchmark command writes, relative to the repository root"
+    default: ""
+  run:
+    description: "bench mode: command that runs the suite and writes output-file-path; it runs in a checkout of each ref"
+    default: ""
+  max-minutes:
+    description: "bench mode: stop starting new runs after this many minutes (empty for no limit)"
+    default: ""
+  fail-on-alert:
+    description: "bench mode: same as fail-on-regression; accepted so github-action-benchmark workflows carry over"
+    default: "false"
+  aa:
+    description: "bench mode: run the base against itself, to see how noisy your suite is on this runner"
+    default: "false"
   baseline:
     description: "compare mode: baseline result file (hyperfine, Google Benchmark, pyperf or plain numbers)"
     default: ""
@@ -14,42 +32,93 @@ inputs:
     description: "compare mode: candidate result file"
     default: ""
   min-effect:
-    description: "compare mode: smallest effect that counts, as a fraction"
+    description: "compare and bench modes: smallest effect that counts, as a fraction"
     default: "0.01"
   fail-on-regression:
-    description: "compare mode: fail the job if the candidate is slower"
+    description: "compare and bench modes: fail the job if anything is slower"
     default: "false"
   command:
     description: "claim mode: benchmark command, run from the repository root of each ref"
     default: ""
   setup:
-    description: "claim mode: command run once in each ref before measuring, such as a build"
+    description: "bench and claim modes: command run once in each ref before measuring, such as a build"
     default: ""
   claim:
     description: "claim mode: explicit claim such as '2x faster'; when empty, the claim is read from the PR description"
     default: ""
   base:
-    description: "claim mode: baseline ref; defaults to the PR's base commit"
+    description: "bench and claim modes: baseline ref; defaults to the PR's base commit (check out with fetch-depth: 0)"
     default: ""
   runs:
-    description: "claim mode: randomized blocks per arm"
-    default: "30"
+    description: "bench and claim modes: randomized blocks per arm (bench: empty picks 10 or more by suite size; claim: empty means 30)"
+    default: ""
   fail-on-verdict-against:
     description: "claim mode: fail the job when the verdict is smaller-than-claimed, not-supported or contradicted"
     default: "false"
 outputs:
+  slower:
+    description: "bench mode: number of benchmarks that got slower"
+    value: ${{ steps.bench.outputs.slower }}
+  faster:
+    description: "bench mode: number of benchmarks that got faster"
+    value: ${{ steps.bench.outputs.faster }}
+  json:
+    description: "bench mode: path to bench.json (every raw value, the verdicts and the design)"
+    value: ${{ steps.bench.outputs.json }}
   verdict:
     description: "claim mode: the claim verdict, or no-claim"
     value: ${{ steps.claim.outputs.verdict }}
   report:
-    description: "claim mode: path to the Markdown report (summary plus evidence block), for posting as a comment"
-    value: ${{ steps.claim.outputs.report }}
+    description: "bench and claim modes: path to the Markdown report, for posting as a comment"
+    value: ${{ steps.bench.outputs.report || steps.claim.outputs.report }}
 runs:
   using: composite
   steps:
     - shell: bash
       run: python3 -m pip install --quiet "$GITHUB_ACTION_PATH"
-    - if: inputs.mode == 'compare'
+    - if: inputs.mode == 'bench' || (inputs.mode == 'auto' && inputs.tool != '')
+      id: bench
+      shell: bash
+      env:
+        TOOL: ${{ inputs.tool }}
+        OUTPUT: ${{ inputs.output-file-path }}
+        RUN: ${{ inputs.run }}
+        SETUP: ${{ inputs.setup }}
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        RUNS: ${{ inputs.runs }}
+        MAX_MINUTES: ${{ inputs.max-minutes }}
+        AA: ${{ inputs.aa }}
+        MIN_EFFECT: ${{ inputs.min-effect }}
+        FAIL: ${{ inputs.fail-on-regression == 'true' || inputs.fail-on-alert == 'true' }}
+      run: |
+        work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"
+        echo "report=$work/run/summary.md" >> "$GITHUB_OUTPUT"
+        echo "json=$work/run/bench.json" >> "$GITHUB_OUTPUT"
+        if [ -z "$TOOL" ] || [ -z "$OUTPUT" ] || [ -z "$RUN" ]; then
+          echo "::error::bench mode needs tool, output-file-path and run (the command that writes output-file-path)"; exit 2
+        fi
+        if [ -z "$BASE" ]; then
+          echo "::error::bench mode needs a base ref: run on pull_request, or set base (and check out with fetch-depth: 0)"; exit 2
+        fi
+        args=(bench --tool "$TOOL" --output "$OUTPUT" --run "$RUN" --base "$BASE" --head HEAD --min-effect "$MIN_EFFECT" --out "$work/run")
+        [ -n "$SETUP" ] && args+=(--setup "$SETUP")
+        [ -n "$RUNS" ] && args+=(--runs "$RUNS")
+        [ -n "$MAX_MINUTES" ] && args+=(--max-minutes "$MAX_MINUTES")
+        [ "$AA" = "true" ] && args+=(--aa)
+        [ "$FAIL" = "true" ] && args+=(--fail-on-regression)
+        set +e
+        benchsane "${args[@]}"; rc=$?
+        set -e
+        if [ ! -s "$work/run/bench.json" ]; then exit "$rc"; fi
+        python3 - "$work/run/bench.json" <<'PY'
+        import json, os, sys
+        c = json.load(open(sys.argv[1]))["counts"]
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"slower={c['slower']}\nfaster={c['faster']}\n")
+        PY
+        cat "$work/run/summary.md" >> "$GITHUB_STEP_SUMMARY"
+        exit "$rc"
+    - if: inputs.mode == 'compare' || (inputs.mode == 'auto' && inputs.tool == '')
       shell: bash
       env:
         BASELINE: ${{ inputs.baseline }}
@@ -84,7 +153,7 @@ runs:
         if [ -z "$COMMAND" ] || [ -z "$BASE" ]; then
           echo "::error::claim mode needs a command and a base ref (run on pull_request, or set base)"; exit 2
         fi
-        args=(check --cmd "$COMMAND" --base "$BASE" --head HEAD --runs "$RUNS" --out "$work/run")
+        args=(check --cmd "$COMMAND" --base "$BASE" --head HEAD --runs "${RUNS:-30}" --out "$work/run")
         [ -n "$SETUP" ] && args+=(--setup "$SETUP")
         [ "$FAIL" = "true" ] && args+=(--fail)
         if [ -n "$CLAIM" ]; then

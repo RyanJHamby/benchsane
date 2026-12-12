@@ -1,0 +1,37 @@
+# Copy to .github/workflows/benchsane.yml. On every PR it runs your benchmark suite on the PR's base
+# and head commits, alternating on the same runner, and writes a per-benchmark verdict to the job summary.
+# Use pull_request, not pull_request_target: the PR's code runs here, so it must not see secrets.
+name: benchsane
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest   # Linux runners passed benchsane's false-alarm calibration; macOS runners are noisier
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the base commit must be available
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: RyanJHamby/benchsane@main
+        id: benchsane
+        with:
+          tool: go                                   # same names as github-action-benchmark
+          output-file-path: output.txt
+          run: go test -bench . -run '^$' > output.txt   # writes output-file-path; runs once per ref per round
+          # runs: ""            # default: 10, more for big suites
+          # max-minutes: "20"   # stop starting new rounds after this long
+          # fail-on-regression: "true"
+
+  # Optional: post the summary as a PR comment. This is a separate job so the job that runs PR code
+  # never holds a write token. It skips PRs from forks, whose tokens are read-only anyway.
+  # comment:
+  #   needs: bench
+  #   if: github.event.pull_request.head.repo.full_name == github.repository
+  #   runs-on: ubuntu-latest
+  #   permissions:
+  #     pull-requests: write
+  #   steps: ...  (see docs/MIGRATING.md)
