@@ -44,9 +44,10 @@ def test_detection_floor_from_calibration():
 
 @pytest.fixture
 def repo(tmp_path):
-    """A repo whose bench.py sleeps 150 ms on the base commit and 10 ms on the head commit.
+    """A repo whose bench.py sleeps 300 ms on the base commit and 10 ms on the head commit.
 
     The gap is large on purpose: macOS runners showed sleep jitter big enough to flip pairs at 60 vs 20 ms.
+    Widened again from 150 to 300 ms after a macOS cell (PR 67) saw one pair at a 0.59 ratio from interpreter startup jitter.
     """
     def git(*a):
         subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
@@ -54,7 +55,7 @@ def repo(tmp_path):
     git("config", "user.email", "t@example.invalid")
     git("config", "user.name", "t")
     git("config", "commit.gpgsign", "false")
-    (tmp_path / "bench.py").write_text("import time; time.sleep(0.15)\n")
+    (tmp_path / "bench.py").write_text("import time; time.sleep(0.3)\n")
     git("add", ".")
     git("commit", "-qm", "base")
     git("tag", "base")
