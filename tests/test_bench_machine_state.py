@@ -67,3 +67,24 @@ def test_machine_state_is_read_only_and_well_formed():
 
 def test_cpu_list_parsing():
     assert doctor._cpu_list("0-3,8,10-11") == [0, 1, 2, 3, 8, 10, 11]
+
+
+def test_interference_warnings():
+    before = {"clocksource": "tsc", "cpu_jiffies": 1000, "steal_jiffies": 0, "cgroup_throttled": 0,
+              "cgroup_throttled_usec": 0, "major_faults": 0, "swap_ins": 0}
+    after = {"clocksource": "hpet", "cpu_jiffies": 2000, "steal_jiffies": 100, "cgroup_throttled": 12,
+             "cgroup_throttled_usec": 3_000_000, "major_faults": 5000, "swap_ins": 3}
+    w = " ".join(doctor.state_changes(before, after))
+    for word in ("clock source", "10% of CPU time", "quota 12 times", "3.0 s paused", "5000 major page faults", "3 pages swapped"):
+        assert word in w
+
+
+def test_timer_floor_is_measured():
+    res, cost = doctor.timer_floor()
+    assert 0 < res < 1 and 0 <= cost < 1
+
+
+def test_seconds_per_unit():
+    assert bench._seconds("ns/iter") == 1e-9
+    assert bench._seconds("µs") == 1e-6
+    assert bench._seconds("ops/s") is None

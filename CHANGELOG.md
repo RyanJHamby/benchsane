@@ -10,6 +10,8 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `bench` counterbalances run order: blocks come in pairs, one base-first and one head-first, so carryover from the previous run (caches, JIT, GC, heat) cancels instead of averaging out. `design.order` is `counterbalanced_pairs`.
 - `bench` measures order effects per benchmark (exact permutation test) and notes any benchmark that changes when it runs second (`order_effects` in bench.json).
 - `bench` snapshots machine state before and after (mean CPU frequency, hottest sensor, governor, turbo, thermal throttle count, load, NVIDIA clocks, temperature, power and clock-limit reasons) in `machine`, and notes any change in the verdict. It also notes per-benchmark drift between halves.
+- `bench` also records VM steal time, container CPU-quota throttling, major page faults, swap-ins and the kernel clock source before and after, and says in the verdict when any of them interfered. It notes benchmarks reporting under 0.5 ns per iteration (work optimized away).
+- `doctor` checks that the TSC is invariant (`constant_tsc`, `nonstop_tsc`) and measures timer resolution and the cost of one timer read.
 - `bench --cpus 2-5` pins the suite to CPUs (Linux). `doctor` flags hybrid P/E-core CPUs and prints the performance cores to pin to.
 
 ### Fixed

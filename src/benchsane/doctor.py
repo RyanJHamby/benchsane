@@ -94,6 +94,42 @@ def _clocksource():
     return Check("linux.clocksource", OK, f"Clock source is {v}.", card="linux.clocksource")
 
 
+def _tsc():
+    flags = set()
+    for line in (read("/proc/cpuinfo") or "").splitlines():
+        if line.startswith("flags"):
+            flags = set(line.split(":", 1)[1].split())
+            break
+    if not flags or "tsc" not in flags:
+        return Check("cpu.tsc", INFO, "No x86 TSC flags (not x86, or not exposed).", card="linux.clocksource")
+    missing = [f for f in ("constant_tsc", "nonstop_tsc") if f not in flags]
+    if missing:
+        return Check("cpu.tsc", WARN, f"TSC lacks {', '.join(missing)}: it may tick with CPU frequency or stop in deep idle, "
+                     "so the kernel may distrust it and fall back to a slow clock.", card="linux.clocksource")
+    return Check("cpu.tsc", OK, "TSC is invariant (constant_tsc, nonstop_tsc).", card="linux.clocksource")
+
+
+def timer_floor():
+    """(stated resolution, measured median cost of one perf_counter_ns read), both in seconds."""
+    import time
+    info = time.get_clock_info("perf_counter")
+    costs = []
+    for _ in range(200):
+        t0 = time.perf_counter_ns()
+        t1 = time.perf_counter_ns()
+        costs.append(t1 - t0)
+    costs.sort()
+    return info.resolution, costs[len(costs) // 2] / 1e9
+
+
+def _timer():
+    res, cost = timer_floor()
+    msg = f"Timer resolution {res * 1e9:.0f} ns, one read costs about {cost * 1e9:.0f} ns."
+    if max(res, cost) > 1e-6:
+        return Check("common.timer", WARN, msg + " Anything under ~20 us per measurement is mostly timer.", card="cpu.timing")
+    return Check("common.timer", OK, msg + " Harnesses should still time batches of iterations for sub-microsecond code.", card="cpu.timing")
+
+
 def _thp():
     v = read("/sys/kernel/mm/transparent_hugepage/enabled")
     if v is None:
@@ -243,8 +279,20 @@ def machine_state() -> dict[str, Any]:
         "turbo": turbo,
         "throttle_events": throttle_total() if glob.glob("/sys/devices/system/cpu/cpu[0-9]*/thermal_throttle") else None,
         "load_1m": float(load.split()[0]) if load else None,
+        "clocksource": read("/sys/devices/system/clocksource/clocksource0/current_clocksource"),
         "gpus": None,
     }
+    stat = (read("/proc/stat") or "").split("\n", 1)[0].split()
+    if len(stat) > 8 and stat[0] == "cpu":
+        jiffies = [int(x) for x in stat[1:]]
+        state["cpu_jiffies"], state["steal_jiffies"] = sum(jiffies[:8]), jiffies[7]
+    vm = dict(line.split() for line in (read("/proc/vmstat") or "").splitlines() if line.count(" ") == 1)
+    state["major_faults"] = int(vm["pgmajfault"]) if vm.get("pgmajfault", "").isdigit() else None
+    state["swap_ins"] = int(vm["pswpin"]) if vm.get("pswpin", "").isdigit() else None
+    cg = read(os.path.join("/sys/fs/cgroup", _cgroup_path(), "cpu.stat")) or ""
+    cgs = dict(line.split() for line in cg.splitlines() if line.count(" ") == 1)
+    state["cgroup_throttled"] = int(cgs["nr_throttled"]) if cgs.get("nr_throttled", "").isdigit() else None
+    state["cgroup_throttled_usec"] = int(cgs["throttled_usec"]) if cgs.get("throttled_usec", "").isdigit() else None
     for reasons in ("clocks_event_reasons.active", "clocks_throttle_reasons.active"):
         q = run(["nvidia-smi", f"--query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw,pstate,{reasons}",
                  "--format=csv,noheader,nounits"], timeout=10)
@@ -272,6 +320,25 @@ def state_changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     c0, c1 = before.get("max_temp_c"), after.get("max_temp_c")
     if c0 is not None and c1 is not None and c1 - c0 >= 15:
         w.append(f"The hottest sensor rose {c1 - c0:.0f} C during the run ({c0:.0f} -> {c1:.0f} C); expect lower boost clocks late in the run.")
+    if before.get("clocksource") != after.get("clocksource"):
+        w.append(f"The kernel switched clock source during the run ({before.get('clocksource')} -> {after.get('clocksource')}), "
+                 "usually because it judged the TSC unstable. Timings across the switch aren't comparable. See linux.clocksource.")
+    j0, j1, s0, s1 = (before.get("cpu_jiffies"), after.get("cpu_jiffies"), before.get("steal_jiffies"), after.get("steal_jiffies"))
+    if None not in (j0, j1, s0, s1) and j1 > j0 and (s1 - s0) / (j1 - j0) >= 0.02:
+        w.append(f"The hypervisor took {(s1 - s0) / (j1 - j0) * 100:.0f}% of CPU time from this VM (steal) during the run: "
+                 "noisy neighbours. Pairing cancels what hits both sides, but it raises noise. See virt.vm.")
+    n0, n1 = before.get("cgroup_throttled"), after.get("cgroup_throttled")
+    if n0 is not None and n1 is not None and n1 > n0:
+        us = (after.get("cgroup_throttled_usec") or 0) - (before.get("cgroup_throttled_usec") or 0)
+        w.append(f"The container hit its CPU quota {n1 - n0} times during the run ({us / 1e6:.1f} s paused). "
+                 "Quota pauses add large, irregular delays; raise the CPU limit for benchmark jobs. See container.overhead.")
+    m0, m1 = before.get("major_faults"), after.get("major_faults")
+    if m0 is not None and m1 is not None and m1 - m0 > 1000:
+        w.append(f"{m1 - m0} major page faults during the run: files were read from disk, not the page cache. "
+                 "Warm caches in `setup`, or expect the first runs to differ.")
+    w0, w1 = before.get("swap_ins"), after.get("swap_ins")
+    if w0 is not None and w1 is not None and w1 > w0:
+        w.append(f"{w1 - w0} pages swapped in during the run: memory pressure. See linux.swap.")
     for i, (g0, g1) in enumerate(zip(before.get("gpus") or [], after.get("gpus") or [])):
         if g1.get("throttle") not in (g0.get("throttle"), "0x0000000000000000", "0x0000000000000001", "[N/A]"):
             w.append(f"GPU {i} reports clock limit reasons {g1.get('throttle')} at the end of the run (power, thermal or sync boost). See gpu.state.")
@@ -408,9 +475,9 @@ def _git():
 
 def run_checks():
     system = platform.system()
-    checks = [_load(), _env(), _git()]
+    checks = [_load(), _env(), _git(), _timer()]
     if system == "Linux":
-        for fn in (_governor, _turbo, _smt, _hybrid, _aslr, _clocksource, _thp, _swap, _mitigations, _cstates, _isolation, _numa, _perf_access, _power, _thermal, _virt, _container, _cgroup):
+        for fn in (_governor, _turbo, _smt, _hybrid, _tsc, _aslr, _clocksource, _thp, _swap, _mitigations, _cstates, _isolation, _numa, _perf_access, _power, _thermal, _virt, _container, _cgroup):
             checks.append(fn())
     elif system == "Darwin":
         checks.extend(_darwin_checks())

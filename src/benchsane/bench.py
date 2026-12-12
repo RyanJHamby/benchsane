@@ -174,6 +174,10 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
                          "Counterbalanced order keeps the verdict unbiased, but the interval is wider than it needs to be; "
                          "raise --warmup or make each run start from the same state.")
     for name, r in sorted(rows.items()):
+        sec = _seconds(r["unit"])
+        if sec and not r["bigger_is_better"] and st.median(r["base"]) * sec < 0.5e-9:
+            notes.append(f"`{name}` reports under 0.5 ns per iteration, less than one CPU cycle: the compiler probably "
+                         "removed the work. Use black_box / DoNotOptimize / blackhole. See cpu.timing.")
         dr = drift(r["base"])
         if dr is not None and abs(dr) > max(0.05, 5 * min_effect):
             notes.append(f"`{name}` drifted {dr * 100:+.1f}% from the first half of the run to the second (base side). "
@@ -204,6 +208,12 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         "counts": counts, "notes": notes, "benchmarks": results, "detectable": sizing, "order": order_log,
         "raw": {n: {"base": r["base"], "head": r["head"]} for n, r in rows.items()},
     }
+
+
+def _seconds(unit: str) -> float | None:
+    """Seconds per unit for time units such as 'ns/iter', 'us', 'ms/op'; None for anything else."""
+    head = unit.split("/")[0].strip().lower().replace("µ", "u")
+    return {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9, "ps": 1e-12}.get(head)
 
 
 def order_effects(rows: dict[str, dict[str, Any]], order_log: list[list[str]], min_effect: float = 0.01,
