@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Copy the reviewed workflow files from docs/maintainers/ into .github/ and merge them. Agents can't
+# edit .github/, so they change the copy in docs/maintainers/ in a normal PR; once that PR is merged, run:
+#
+#   bash scripts/sync-github.sh
+#
+# Safe to re-run: if .github already matches, it does nothing. It opens a PR and merges it (admin).
+# Needs: git, gh (signed in as an admin of the repo, with the 'workflow' scope).
+set -euo pipefail
+
+REPO="RyanJHamby/benchsane"
+BRANCH="maint/sync-github"
+# source in docs/maintainers  ->  destination in .github
+PAIRS=(
+  "docs/maintainers/release.workflow.yml:.github/workflows/release.yml"
+)
+say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+for tool in git gh; do command -v "$tool" >/dev/null || die "$tool is not installed"; done
+[ -f src/benchsane/__init__.py ] || die "run this from the root of the benchsane clone"
+[ -z "$(git status --porcelain)" ] || die "the working tree has uncommitted changes; commit or stash them first"
+gh auth status >/dev/null 2>&1 || die "gh isn't signed in: run 'gh auth login'"
+if ! gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' | grep -q workflow; then
+  say "Adding the 'workflow' scope to your gh token (a browser prompt may open)"
+  gh auth refresh -h github.com -s workflow
+fi
+
+say "Updating main"
+git switch -q main
+git pull -q --ff-only origin main
+git switch -q -C "$BRANCH"
+
+changed=()
+for pair in "${PAIRS[@]}"; do
+  src="${pair%%:*}"; dst="${pair#*:}"
+  [ -f "$src" ] || die "$src is missing"
+  if cmp -s "$src" "$dst" 2>/dev/null; then
+    echo "up to date: $dst"
+  else
+    cp "$src" "$dst"; git add "$dst"; changed+=("$dst"); echo "updated:    $dst"
+  fi
+done
+
+if [ "${#changed[@]}" = 0 ]; then
+  git switch -q main; git branch -q -D "$BRANCH"
+  say "Nothing to do: .github already matches docs/maintainers"
+  exit 0
+fi
+
+say "Committing and opening the PR"
+git commit -q -m "Sync .github from docs/maintainers (${changed[*]})"
+git push -q -u origin "$BRANCH" --force-with-lease
+pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
+if [ -z "$pr" ]; then
+  gh pr create --repo "$REPO" --base main --head "$BRANCH" \
+    --title "Sync .github from docs/maintainers" \
+    --body "Copies the reviewed files in docs/maintainers/ into .github/ (scripts/sync-github.sh): ${changed[*]}" >/dev/null
+  pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
+fi
+gh pr merge "$pr" --repo "$REPO" --merge --admin --delete-branch
+git switch -q main && git pull -q --ff-only origin main
+say "Merged PR #$pr. The next release uses the new workflow."
