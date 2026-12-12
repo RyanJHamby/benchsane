@@ -73,6 +73,19 @@ summary says so. Use `max-minutes` to cap the time. benchsane never stops below 
 Shorten your suite's own repetition (e.g. `-benchtime`, `--benchmark-min-rounds`) before you cut rounds.
 Many short paired rounds beat a few long ones on noisy runners.
 
+## How small a change can your suite catch?
+
+Before you depend on the verdicts, measure your suite against itself on the runner you'll use:
+
+```bash
+benchsane calibrate --tool go --run "go test -bench . -run '^$' > output.txt" --output output.txt
+```
+
+or, in the Action, `aa: "true"`. Both sides run the same commit, so any "slower" or "faster" is a false alarm.
+The summary also estimates, for each benchmark, the smallest change a normal run would catch 80% of
+the time, given the noise it just measured. Benchmarks that are too noisy to referee show up here, before
+they cost anyone time on a real PR.
+
 ## PR comments
 
 The job that runs the PR's code should not hold a write token. To post the summary as a comment, upload

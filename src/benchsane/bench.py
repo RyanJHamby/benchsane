@@ -148,6 +148,14 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     if results and done < floor:
         notes.append(f"{done} runs is too few to flag anything across {len(results)} benchmarks at alpha {alpha:g}; "
                      f"use at least {floor} (aim for {default_blocks(len(results), alpha)}).")
+    sizing = None
+    if aa and results:
+        plan_blocks = max(done, default_blocks(len(results), alpha))
+        found = detectable({n: dict(rows[n]) for n in rows}, plan_blocks, alpha)
+        known = sorted(v for v in found.values() if v is not None)
+        sizing = {"blocks": plan_blocks, "power": 0.8, "alpha": alpha, "benchmarks": found,
+                  "median": st.median(known) if known else None, "undetectable": sum(v is None for v in found.values()),
+                  "noise_pairs": done}
     counts = {v: sum(r["verdict"] == v for r in results) for v in ("slower", "faster", "below-threshold", "no-detectable-difference")}
     return {
         "schema": SCHEMA_BENCH, "tool": formats.tool(), "created_at": formats.now(),
@@ -158,9 +166,44 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
                    "min_blocks": floor},
         "host": {"os": (env.get("os") or {}).get("system"), "cpu": (env.get("cpu") or {}).get("model"), "grade": env.get("grade")},
         "elapsed_seconds": round(time.time() - started, 3),
-        "counts": counts, "notes": notes, "benchmarks": results, "order": order_log,
+        "counts": counts, "notes": notes, "benchmarks": results, "detectable": sizing, "order": order_log,
         "raw": {n: {"base": r["base"], "head": r["head"]} for n, r in rows.items()},
     }
+
+
+def detectable(raw: dict[str, dict[str, Any]], blocks: int, alpha: float = 0.05, target: float = 0.8, sims: int = 1000,
+               seed: int = 1) -> dict[str, float | None]:
+    """Per benchmark, the smallest change a `blocks`-run comparison would flag `target` of the time, from A/A noise.
+
+    raw: {name: {"base", "head", "bigger_is_better"}} from an A/A run. The paired log-ratios, centred, are the
+    noise model. Each simulated comparison resamples `blocks` of them, adds the effect, and counts as a
+    detection when the sign test passes Holm's first step (p * m < alpha), which is exactly the bar for a
+    suite where one benchmark changed. The same draws are reused across effects, so power rises
+    monotonically with the effect and a bisection finds the threshold. None: not detectable even at +100%.
+    """
+    m = len(raw)
+    out: dict[str, float | None] = {}
+    for i, (name, r) in enumerate(sorted(raw.items())):
+        sign = -1 if r["bigger_is_better"] else 1
+        logs = [sign * math.log(h / b) for b, h in zip(r["base"], r["head"])]
+        centre = st.median(logs)
+        noise = [x - centre for x in logs]
+        rng = random.Random(seed + i)
+        draws = [[rng.choice(noise) for _ in range(blocks)] for _ in range(sims)]
+
+        def power(effect: float, draws: list[list[float]] = draws) -> float:
+            shift = math.log1p(effect)
+            return sum(sign_p([x + shift for x in d]) * m < alpha for d in draws) / sims
+
+        lo, hi = 0.0, 1.0
+        if power(hi) < target:
+            out[name] = None
+            continue
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            lo, hi = (lo, mid) if power(mid) >= target else (mid, hi)
+        out[name] = hi
+    return out
 
 
 def rescore(r: dict[str, Any]) -> list[dict[str, Any]]:
@@ -191,6 +234,18 @@ def render(r: dict[str, Any]) -> str:
         lo, hi = sorted(((b["ci"][0] ** sign) - 1, (b["ci"][1] ** sign) - 1))
         lines.append(f"| `{b['name']}` | {_fmt(b['base_median'], b['unit'])} | {_fmt(b['head_median'], b['unit'])} | {chg:+.1f}% | "
                      f"{lo * 100:+.1f}% to {hi * 100:+.1f}% | {b['verdict']} |")
+    z = r.get("detectable")
+    if z:
+        med = "n/a" if z["median"] is None else f"{z['median'] * 100:.1f}%"
+        lines += ["", f"**Detectable on this runner:** with {z['blocks']} runs, a single benchmark that changes by about {med} "
+                  f"(median across the suite) would be flagged {round(z['power'] * 100)}% of the time, at a {z['alpha'] * 100:g}% "
+                  f"suite-wide false-alarm rate." + (f" {z['undetectable']} benchmark(s) are too noisy to flag even a 2x change."
+                                                      if z["undetectable"] else ""),
+                  "", "| Benchmark | Smallest change caught 80% of the time |", "|---|---:|"]
+        for n, v in sorted(z["benchmarks"].items(), key=lambda kv: (kv[1] is None, kv[1] or 0, kv[0])):
+            lines.append(f"| `{n}` | {'not detectable' if v is None else f'{v * 100:.1f}%'} |")
+        lines += ["", f"Estimated by resampling the {z['noise_pairs']} A/A pairs per benchmark; with few pairs this is rough, "
+                  "so treat it as a guide and re-measure with more runs."]
     for note in r.get("notes", []):
         lines += ["", f"> **Note:** {note}"]
     method = (f"Exact sign-test intervals ({round((1 - d['alpha']) * 100)}%), Holm-corrected across {len(r['benchmarks'])} benchmarks; "
