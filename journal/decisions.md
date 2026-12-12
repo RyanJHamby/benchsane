@@ -130,3 +130,7 @@ Offline: every command runs in a child interpreter with socket connect and DNS p
 Exit codes: `bench --fail-on-regression` now returns 3, the same as `compare`, instead of 4 (4 already means "verdict against the claim" in check). That was caught while writing STABILITY.md, which is the point of writing it before the freeze.
 
 The uv.lock refresh for the new dev dependencies is 800 lines on its own, so it is left out of these branches to stay under the guard's size cap.
+
+## 2026-12-12 (PR 67, macOS cell)
+
+`test_check`'s end-to-end test failed on macOS for the second time: at 150 vs 10 ms, the 95% upper bound came out at 0.59 against an assertion of < 0.5. The upper bound at 12 blocks is the third-largest pair ratio, so it takes just three slow head runs (interpreter startup on macOS runners swings by tens of ms) to cross it. That's a real property of a noisy host, not a bug in the interval. I widened the planted gap to 300 vs 10 ms in both this test and the Action test, keeping the assertion as it was.
