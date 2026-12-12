@@ -2,6 +2,12 @@
 
 <!-- mcp-name: dev.ryanjhamby/benchsane -->
 
+[![PyPI](https://img.shields.io/pypi/v/benchsane)](https://pypi.org/project/benchsane/)
+[![Python](https://img.shields.io/pypi/pyversions/benchsane)](https://pypi.org/project/benchsane/)
+[![CI](https://github.com/RyanJHamby/benchsane/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanJHamby/benchsane/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](pyproject.toml)
+
 **Benchmark regressions in CI you can trust: run the PR and its base on the same runner, alternating, and flag only the changes that are real.**
 
 Benchmark alerts in CI usually compare the PR's numbers with numbers stored from an earlier job. On shared runners the earlier job often ran on a faster or slower machine, so a threshold either fires on noise or is set loose enough to miss real regressions. benchsane measures both commits in the same job instead, interleaved in random order, and gives each benchmark a verdict from an exact, distribution-free test, corrected for the size of the suite. [How the two approaches compare on GitHub's runners](docs/calibration/threshold-vs-paired.md).
@@ -41,6 +47,16 @@ It complements hyperfine, Google Benchmark, JMH, perf, Bencher and CodSpeed rath
 **Curious?** [Check whether your environment variables change a program's speed](examples/layout-bias).
 
 **Status: 0.2.0, early. CI verdicts are calibrated on GitHub's Linux runners; macOS runners are too noisy for small changes.** Each card is `cited` (its main claim was checked against the linked sources) or `unverified` (a lead, written without a checked source). [Verifying a card is a great first contribution](CONTRIBUTING.md).
+
+## Try it in a minute
+
+No install, no config. Compare two commands the way `bench` compares two commits: alternating, in fresh processes, with a paired interval.
+
+```bash
+uvx benchsane ab -a 'python3 -c "sum(range(10**6))"' -b 'python3 -c "sum(range(2*10**6))"' --out /tmp/benchsane-demo
+cat /tmp/benchsane-demo/report.md       # verdict, interval and a quotable claim that carries its evidence
+uvx benchsane doctor                    # is this machine fit to measure on?
+```
 
 ## Install
 
@@ -149,6 +165,16 @@ MCP Registry name: `dev.ryanjhamby/benchsane`.
 The Action never needs a write token.
 
 **GitLab, Jenkins, Forgejo, Gitea and air-gapped runners** run the same command. There's a GitLab CI/CD component, a Jenkinsfile and a Forgejo workflow: see [docs/CI.md](docs/CI.md). For history and dashboards, pair it with [Bencher](https://github.com/bencherdev/bencher) or [CodSpeed](https://codspeed.io).
+
+## Limits
+
+- **It costs CI time.** Each round runs your suite on both commits, so a job takes about two suite runs per round, for 10 or more rounds.
+- **It judges the median.** A change that only moves rare tail events (p99 latency) can leave the median unchanged.
+- **Noisy runners raise the floor.** Shared runners don't break the false-alarm guarantee, but the smallest detectable change gets larger. `benchsane calibrate` tells you how large; dedicated runners do much better. macOS hosted runners are too noisy for small changes.
+- **No history or dashboards.** Pair it with Bencher, CodSpeed or github-action-benchmark's charts.
+- **Early.** 0.x: JSON schemas are versioned, but the CLI can still change between minor releases ([STABILITY.md](docs/STABILITY.md)). Most knowledge cards are unverified.
+
+The full list, with the assumptions behind each verdict, is in [METHODOLOGY.md](docs/METHODOLOGY.md#7-assumptions-and-known-limits).
 
 ## Using it inside a company
 

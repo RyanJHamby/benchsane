@@ -13,6 +13,8 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `docs/COMPARISON.md`: benchsane next to github-action-benchmark, Bencher and CodSpeed, with an FAQ. `llms.txt` summarizes the project for LLMs.
 - `scripts/distribute.sh` (maintainer): repository topics, MCP Registry publishing and the GitLab component.
 - `tests/test_crosscheck_reference.py`: the sign-test p-values, sign-test intervals, Holm adjustment and minimum block count are checked against SciPy's exact binomial test and quantiles, Holm's 1979 sequential procedure, and a coverage simulation. SciPy joins the `dev` extra.
+- README: badges, a one-minute try-it section and a Limits section. `CODE_OF_CONDUCT.md`.
+- benchsane benchmarks itself on every PR (`benchmarks/selfbench.py`, workflow in `docs/maintainers/selfbench.workflow.yml`), as a live example of the Action.
 - A test that every pinned version (server.json, plugin, docs, CI templates) matches the package version.
 
 ## 0.2.0 - 2026-12-12
