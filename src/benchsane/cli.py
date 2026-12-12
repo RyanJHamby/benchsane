@@ -10,6 +10,7 @@ from importlib import resources
 
 from . import __version__
 from . import ab as ab_mod
+from . import bench as bench_mod
 from . import calibrate as calibrate_mod
 from . import check as check_mod
 from . import claims as claims_mod
@@ -20,6 +21,7 @@ from . import doctor as doctor_mod
 from . import evidence as evidence_mod
 from . import formats
 from . import kb as kb_mod
+from . import suites
 
 ICON = {"ok": "ok  ", "info": "info", "warn": "WARN", "fail": "FAIL"}
 
@@ -244,6 +246,33 @@ def cmd_check(args):
     return 4 if args.fail and c["verdict"] in check_mod.ACCUSING else 0
 
 
+def cmd_bench(args):
+    def progress(i, n):
+        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+
+    try:
+        r = bench_mod.run_bench(args.tool, args.run, args.output, args.base, args.head, runs=args.runs, setup=args.setup,
+                                warmup=args.warmup, max_minutes=args.max_minutes, aa=args.aa, seed=args.seed,
+                                alpha=args.alpha, min_effect=args.min_effect, progress=progress)
+    except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
+        detail = getattr(e, "stderr", None) or ""
+        print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
+        return 1
+    print(file=sys.stderr)
+    md = bench_mod.render(r)
+    if args.out:
+        os.makedirs(args.out, exist_ok=True)
+        with open(os.path.join(args.out, "bench.json"), "w", encoding="utf-8") as f:
+            json.dump(r, f, indent=1)
+        with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as f:
+            f.write(md)
+    print(json.dumps(r, indent=1) if args.json else md)
+    if not r["benchmarks"]:
+        print("No benchmark appeared in every run; nothing to compare.", file=sys.stderr)
+        return 1
+    return 4 if args.fail_on_regression and r["counts"]["slower"] else 0
+
+
 def cmd_claims(args):
     if args.file == "-":
         text = sys.stdin.read()
@@ -412,6 +441,25 @@ def parser():
     ck.add_argument("--json", action="store_true")
     ck.set_defaults(fn=cmd_check)
 
+    bn = sub.add_parser("bench", help="run your benchmark suite on base and PR, interleaved, and say which changes are real")
+    bn.add_argument("--tool", required=True, choices=suites.TOOLS, help="output format, same names as github-action-benchmark")
+    bn.add_argument("--run", required=True, help="command that runs the suite and writes --output, run in each ref's worktree")
+    bn.add_argument("--output", required=True, help="file the command writes, relative to the repo root")
+    bn.add_argument("--base", required=True, help="baseline ref, e.g. origin/main")
+    bn.add_argument("--head", default="HEAD", help="candidate ref (default HEAD)")
+    bn.add_argument("--setup", help="shell command run once in each worktree before measuring (e.g. a build)")
+    bn.add_argument("--runs", type=int, help="interleaved blocks (default: 10, more for big suites so Holm can still flag)")
+    bn.add_argument("--warmup", type=int, default=1)
+    bn.add_argument("--max-minutes", type=float, help="stop starting new blocks after this long (at least 6 blocks always run)")
+    bn.add_argument("--aa", action="store_true", help="run base against itself to see how noisy the suite is")
+    bn.add_argument("--alpha", type=float, default=0.05, help="family-wise false-alarm rate across the suite (default 0.05)")
+    bn.add_argument("--min-effect", type=float, default=0.01, help="changes smaller than this fraction count as no real change")
+    bn.add_argument("--seed", type=int)
+    bn.add_argument("--out", help="directory for bench.json and summary.md")
+    bn.add_argument("--fail-on-regression", action="store_true", help="exit 4 if any benchmark is slower")
+    bn.add_argument("--json", action="store_true")
+    bn.set_defaults(fn=cmd_bench)
+
     cl = sub.add_parser("claims", help="list the speed claims in a PR body or commit message (rule-based)")
     cl.add_argument("file", help="text file, or - for stdin")
     cl.add_argument("--json", action="store_true")
@@ -453,7 +501,7 @@ def parser():
     v.set_defaults(fn=cmd_evidence)
 
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check", "bench"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")

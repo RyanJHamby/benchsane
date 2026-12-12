@@ -1,0 +1,184 @@
+"""Run a repository's own benchmark suite on two git refs, interleaved, and say which changes are real.
+
+This is the drop-in upgrade path for github-action-benchmark users: the same `tool` names and output
+files, plus the command that produces them. Instead of comparing one PR run with a stored history
+point (where runner noise looks like regressions), both refs run alternately on the same machine:
+
+1. Check out base and head as worktrees (`check.worktrees`), run `setup` once in each.
+2. One warm-up round, then `runs` blocks. In each block both refs run the suite in random order,
+   and every benchmark's number is read from the output file.
+3. Per benchmark: the paired log-ratios head/base (inverted for bigger-is-better units), an exact
+   sign-test interval on their median, and a two-sided sign-test p-value. Holm's method corrects the
+   p-values for the number of benchmarks, so a 40-benchmark suite doesn't raise false alarms 40 times as often.
+4. Verdict per benchmark: faster, slower, no-detectable-difference, or below-threshold (significant but
+   smaller than `min_effect`).
+"""
+from __future__ import annotations
+
+import math
+import os
+import random
+import statistics as st
+import subprocess
+import time
+
+from . import formats, suites
+from .capture import capture
+from .check import worktrees
+from .stats import sign_ci
+
+SCHEMA_BENCH = "benchsane.bench/v1"
+
+
+def sign_p(logs):
+    """Two-sided exact sign-test p-value for median 0. Zero differences are dropped."""
+    pos = sum(x > 0 for x in logs)
+    neg = sum(x < 0 for x in logs)
+    n = pos + neg
+    if n == 0:
+        return 1.0
+    k = min(pos, neg)
+    tail = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, 2 * tail)
+
+
+def holm(pvalues):
+    """Holm-adjusted p-values, in the input order."""
+    order = sorted(range(len(pvalues)), key=lambda i: pvalues[i])
+    adj, running = [0.0] * len(pvalues), 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(pvalues) - rank) * pvalues[i]))
+        adj[i] = running
+    return adj
+
+
+def min_blocks(benchmarks, alpha=0.05):
+    """Fewest blocks at which a perfectly consistent change can still pass Holm: 2 / 2**n * m < alpha.
+
+    Below this, the suite cannot flag anything however large the change, so it is a floor, not a target.
+    """
+    return max(2, math.floor(math.log2(2 * max(1, benchmarks) / alpha)) + 1)
+
+
+def default_blocks(benchmarks, alpha=0.05):
+    """10, or enough blocks above the floor to leave room for noisy pairs on big suites."""
+    return max(10, min_blocks(benchmarks, alpha) + 4)
+
+
+def analyse(rows, alpha=0.05, min_effect=0.01):
+    """rows: {name: {"unit", "bigger_is_better", "base": [...], "head": [...]}} with paired lists. Returns per-benchmark results."""
+    names = [n for n, r in rows.items() if len(r["base"]) == len(r["head"]) >= 2 and all(v > 0 for v in r["base"] + r["head"])]
+    out = []
+    for n in names:
+        r = rows[n]
+        sign = -1 if r["bigger_is_better"] else 1  # time-like: >0 means head is slower/worse
+        logs = [sign * math.log(h / b) for b, h in zip(r["base"], r["head"])]
+        lo, hi, achieved = sign_ci(logs, 1 - alpha)
+        if lo == -math.inf:
+            lo, hi, achieved = min(logs), max(logs), 1 - 2 / 2 ** len(logs)
+        out.append({"name": n, "unit": r["unit"], "bigger_is_better": r["bigger_is_better"], "n": len(logs),
+                    "base_median": st.median(r["base"]), "head_median": st.median(r["head"]),
+                    "ratio": math.exp(st.median(logs)), "ci": [math.exp(lo), math.exp(hi)], "ci_level": achieved,
+                    "p": sign_p(logs)})
+    for row, p_adj in zip(out, holm([r["p"] for r in out])):
+        row["p_holm"] = p_adj
+        if p_adj >= alpha:
+            row["verdict"] = "no-detectable-difference"
+        elif abs(row["ratio"] - 1) < min_effect:
+            row["verdict"] = "below-threshold"
+        else:
+            row["verdict"] = "slower" if row["ratio"] > 1 else "faster"
+    return out
+
+
+def _run_suite(cmd, cwd, output, tool):
+    path = os.path.join(cwd, output)
+    if os.path.exists(path):
+        os.remove(path)
+    p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, check=False)
+    if p.returncode != 0:
+        raise RuntimeError(f"benchmark command exited {p.returncode} in {cwd}: {p.stderr[-500:]}")
+    if not os.path.exists(path):
+        raise RuntimeError(f"benchmark command didn't write {output}")
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return suites.parse(tool, f.read())
+
+
+def run_bench(tool, cmd, output, base, head="HEAD", runs=None, setup=None, warmup=1, max_minutes=None, aa=False, seed=None,
+              alpha=0.05, min_effect=0.01, repo=".", progress=None):
+    seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
+    rng = random.Random(seed)
+    refs = {"base": base, "head": base if aa else head}
+    env = capture()
+    started = time.time()
+    rows, order_log = {}, []
+    target = runs
+    with worktrees(refs, setup, repo) as (_root, shas, dirs):
+        for _ in range(warmup):
+            for arm in ("base", "head"):
+                _run_suite(cmd, dirs[arm], output, tool)
+        done = 0
+        while target is None or done < target:
+            if max_minutes and done >= max(6, min_blocks(len(rows), alpha)) and time.time() - started > max_minutes * 60:
+                break
+            order = ["base", "head"]
+            rng.shuffle(order)
+            got = {arm: {b["name"]: b for b in _run_suite(cmd, dirs[arm], output, tool)} for arm in order}
+            if target is None:
+                target = default_blocks(len(set(got["base"]) & set(got["head"])), alpha)
+            for name in set(got["base"]) & set(got["head"]):
+                b = got["base"][name]
+                r = rows.setdefault(name, {"unit": b["unit"], "bigger_is_better": b["bigger_is_better"], "base": [], "head": []})
+                if len(r["base"]) == done:  # only keep benchmarks seen in every block so far, so pairs stay aligned
+                    r["base"].append(b["value"])
+                    r["head"].append(got["head"][name]["value"])
+            done += 1
+            order_log.append(order)
+            if progress:
+                progress(done, target)
+    rows = {n: r for n, r in rows.items() if len(r["base"]) == done}
+    results = analyse(rows, alpha, min_effect)
+    notes = []
+    floor = min_blocks(len(results), alpha)
+    if results and done < floor:
+        notes.append(f"{done} runs is too few to flag anything across {len(results)} benchmarks at alpha {alpha:g}; "
+                     f"use at least {floor} (aim for {default_blocks(len(results), alpha)}).")
+    counts = {v: sum(r["verdict"] == v for r in results) for v in ("slower", "faster", "below-threshold", "no-detectable-difference")}
+    return {
+        "schema": SCHEMA_BENCH, "tool": formats.tool(), "created_at": formats.now(),
+        "suite": {"tool": tool, "command": cmd, "output": output, "setup": setup},
+        "refs": shas, "mode": "aa" if aa else "ab",
+        "design": {"blocks": done, "warmup_rounds": warmup, "seed": seed, "alpha": alpha, "min_effect": min_effect,
+                   "ci_method": "sign_test_exact", "correction": "holm", "max_minutes": max_minutes,
+                   "min_blocks": floor},
+        "host": {"os": (env.get("os") or {}).get("system"), "cpu": (env.get("cpu") or {}).get("model"), "grade": env.get("grade")},
+        "elapsed_seconds": round(time.time() - started, 3),
+        "counts": counts, "notes": notes, "benchmarks": results, "order": order_log,
+        "raw": {n: {"base": r["base"], "head": r["head"]} for n, r in rows.items()},
+    }
+
+
+def _fmt(v, unit):
+    return f"{v:.4g} {unit}"
+
+
+def render(r):
+    c, d = r["counts"], r["design"]
+    what = "base against itself (A/A)" if r["mode"] == "aa" else f"base {r['refs']['base'][:10]} vs PR {r['refs']['head'][:10]}"
+    head = (f"**benchsane:** {c['slower']} slower, {c['faster']} faster, {c['no-detectable-difference'] + c['below-threshold']} "
+            f"with no real change, from {d['blocks']} interleaved runs of {what}.")
+    order = {"slower": 0, "faster": 1, "below-threshold": 2, "no-detectable-difference": 3}
+    lines = [head, "", "| Benchmark | Base | PR | Change | Interval | Verdict |", "|---|---:|---:|---:|---:|---|"]
+    for b in sorted(r["benchmarks"], key=lambda x: (order[x["verdict"]], x["name"])):
+        sign = -1 if b["bigger_is_better"] else 1
+        chg = (b["ratio"] - 1) * 100 * sign  # report the change in the unit's own direction
+        lo, hi = sorted(((b["ci"][0] ** sign) - 1, (b["ci"][1] ** sign) - 1))
+        lines.append(f"| `{b['name']}` | {_fmt(b['base_median'], b['unit'])} | {_fmt(b['head_median'], b['unit'])} | {chg:+.1f}% | "
+                     f"{lo * 100:+.1f}% to {hi * 100:+.1f}% | {b['verdict']} |")
+    for note in r.get("notes", []):
+        lines += ["", f"> **Note:** {note}"]
+    method = (f"Exact sign-test intervals ({round((1 - d['alpha']) * 100)}%), Holm-corrected across {len(r['benchmarks'])} benchmarks; "
+              f"changes under {d['min_effect'] * 100:g}% count as no real change. Host: {r['host'].get('cpu') or 'unknown CPU'}, "
+              f"{r['host'].get('os') or ''}, grade {r['host'].get('grade')}.")
+    lines += ["", method, ""]
+    return "\n".join(lines)

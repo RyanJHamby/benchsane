@@ -1,0 +1,70 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/RyanJHamby/benchsane/schemas/bench.schema.json",
+ "title": "benchsane suite comparison (base vs PR, interleaved)",
+ "type": "object",
+ "required": ["schema", "tool", "created_at", "suite", "refs", "mode", "design", "host", "counts", "benchmarks", "raw"],
+ "properties": {
+  "schema": {"const": "benchsane.bench/v1"},
+  "tool": {"type": "string"},
+  "created_at": {"type": "string", "format": "date-time"},
+  "suite": {
+   "type": "object",
+   "required": ["tool", "command", "output"],
+   "properties": {
+    "tool": {"enum": ["cargo", "go", "benchmarkjs", "pytest", "googlecpp", "catch2", "customSmallerIsBetter", "customBiggerIsBetter"]},
+    "command": {"type": "string"},
+    "output": {"type": "string"},
+    "setup": {"type": ["string", "null"]}
+   }
+  },
+  "refs": {"type": "object", "required": ["base", "head"], "properties": {"base": {"type": "string"}, "head": {"type": "string"}}},
+  "mode": {"enum": ["ab", "aa"]},
+  "design": {
+   "type": "object",
+   "required": ["blocks", "warmup_rounds", "seed", "alpha", "min_effect", "ci_method", "correction"],
+   "properties": {
+    "blocks": {"type": "integer", "minimum": 0},
+    "warmup_rounds": {"type": "integer", "minimum": 0},
+    "seed": {"type": "integer"},
+    "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+    "min_effect": {"type": "number", "minimum": 0},
+    "ci_method": {"const": "sign_test_exact"},
+    "correction": {"const": "holm"},
+    "max_minutes": {"type": ["number", "null"]},
+    "min_blocks": {"type": "integer", "minimum": 2, "description": "fewest blocks at which a fully consistent change can pass Holm"}
+   }
+  },
+  "host": {"type": "object"},
+  "elapsed_seconds": {"type": "number", "minimum": 0},
+  "counts": {
+   "type": "object",
+   "required": ["slower", "faster", "below-threshold", "no-detectable-difference"],
+   "additionalProperties": {"type": "integer", "minimum": 0}
+  },
+  "benchmarks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["name", "unit", "bigger_is_better", "n", "base_median", "head_median", "ratio", "ci", "ci_level", "p", "p_holm", "verdict"],
+    "properties": {
+     "name": {"type": "string"},
+     "unit": {"type": "string"},
+     "bigger_is_better": {"type": "boolean"},
+     "n": {"type": "integer", "minimum": 2},
+     "base_median": {"type": "number"},
+     "head_median": {"type": "number"},
+     "ratio": {"type": "number", "exclusiveMinimum": 0, "description": "median paired time-like ratio head/base; >1 means the PR is slower/worse"},
+     "ci": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+     "ci_level": {"type": "number", "minimum": 0, "maximum": 1},
+     "p": {"type": "number", "minimum": 0, "maximum": 1},
+     "p_holm": {"type": "number", "minimum": 0, "maximum": 1},
+     "verdict": {"enum": ["slower", "faster", "below-threshold", "no-detectable-difference"]}
+    }
+   }
+  },
+  "notes": {"type": "array", "items": {"type": "string"}},
+  "order": {"type": "array"},
+  "raw": {"type": "object"}
+ }
+}
