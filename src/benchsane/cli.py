@@ -10,6 +10,7 @@ from importlib import resources
 from . import __version__
 from . import ab as ab_mod
 from . import calibrate as calibrate_mod
+from . import plan as plan_mod
 from . import capture as capture_mod
 from . import compare as compare_mod
 from . import doctor as doctor_mod
@@ -206,6 +207,24 @@ def cmd_evidence(args):
     return 0 if all(r["ok"] for r in reports) else 1
 
 
+def cmd_plan(args):
+    docs = []
+    for path in args.from_files:
+        try:
+            with open(path, encoding="utf-8") as f:
+                docs.append(json.load(f))
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"Can't read {path}: {e}", file=sys.stderr)
+            return 2
+    try:
+        p = plan_mod.make_plan(docs, args.effect, args.level, args.power, args.max_runs, args.simulations)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(p, indent=1) if args.json else plan_mod.render(p))
+    return 0 if p["runs_needed"] is not None else 1
+
+
 def cmd_schema(args):
     print((resources.files("benchsane") / "schemas" / f"{args.name}.schema.json").read_text(encoding="utf-8"), end="")
     return 0
@@ -321,6 +340,17 @@ def parser():
     cal.add_argument("--json", action="store_true")
     cal.set_defaults(fn=cmd_calibrate)
 
+    pl = sub.add_parser("plan", help="how many blocks an A/B needs to detect an effect, from A/A noise you've measured")
+    pl.add_argument("--from", dest="from_files", metavar="FILE", nargs="+", required=True,
+                    help="ab samples.json (ideally --aa on the same command and machine) or calibration.json")
+    pl.add_argument("--effect", type=float, required=True, help="smallest change worth detecting, as a fraction (0.05 = 5%%)")
+    pl.add_argument("--level", type=float, default=0.95)
+    pl.add_argument("--power", type=float, default=0.8, help="chance of detecting the effect (default 0.8)")
+    pl.add_argument("--max-runs", type=int, default=400)
+    pl.add_argument("--simulations", type=int, default=2000)
+    pl.add_argument("--json", action="store_true")
+    pl.set_defaults(fn=cmd_plan)
+
     m = sub.add_parser("compare", help="compare two result files")
     m.add_argument("baseline")
     m.add_argument("candidate")
@@ -346,7 +376,7 @@ def parser():
     v.set_defaults(fn=cmd_evidence)
 
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")
