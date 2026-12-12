@@ -29,6 +29,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ### Fixed
 - `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
 
+### Changed
+- The release workflow attests provenance and the SBOM with `actions/attest`, replacing the deprecated `actions/attest-build-provenance` and `actions/attest-sbom`. `scripts/sync-github.sh` copies reviewed workflow files from `docs/maintainers/` into `.github/`.
+
 ## 0.2.0 - 2026-12-12
 
 The first release published to PyPI. The `v0.1.0` tag (2026-11-24) marked the knowledge base, `doctor` and `ab`, and was never uploaded, so this release takes the next minor version rather than reuse a tag.
