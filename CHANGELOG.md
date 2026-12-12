@@ -4,9 +4,13 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
-## 0.2.1 - 2026-12-12
+## 0.3.0 - unreleased
 
-A fix and distribution release: nothing changes in the CLI, the Action's inputs or the JSON schemas.
+### Added
+- `bench` counterbalances run order: blocks come in pairs, one base-first and one head-first, so carryover from the previous run (caches, JIT, GC, heat) cancels instead of averaging out. `design.order` is `counterbalanced_pairs`.
+- `bench` measures order effects per benchmark (exact permutation test) and notes any benchmark that changes when it runs second (`order_effects` in bench.json).
+- `bench` snapshots machine state before and after (mean CPU frequency, hottest sensor, governor, turbo, thermal throttle count, load, NVIDIA clocks, temperature, power and clock-limit reasons) in `machine`, and notes any change in the verdict. It also notes per-benchmark drift between halves.
+- `bench --cpus 2-5` pins the suite to CPUs (Linux). `doctor` flags hybrid P/E-core CPUs and prints the performance cores to pin to.
 
 ### Fixed
 - `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.

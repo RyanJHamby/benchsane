@@ -1,0 +1,69 @@
+"""Counterbalanced order, order-effect detection and machine-state warnings in `bench`."""
+
+import math
+import random
+
+from benchsane import bench, doctor
+
+
+def _rows(order_log, carry, effect=0.0, noise=0.002, seed=1):
+    rng = random.Random(seed)
+    base, head = [], []
+    for o in order_log:
+        b = 1.0 * math.exp(rng.gauss(0, noise))
+        h = math.exp(effect) * math.exp(rng.gauss(0, noise))
+        if o[1] == "head":
+            h *= math.exp(carry)
+        else:
+            b *= math.exp(carry)
+        base.append(b)
+        head.append(h)
+    return {"x": {"unit": "s", "bigger_is_better": False, "base": base, "head": head}}
+
+
+def _balanced(n, seed=3):
+    rng, log = random.Random(seed), []
+    for i in range(n):
+        if i % 2 == 0:
+            o = ["base", "head"]
+            rng.shuffle(o)
+        else:
+            o = log[-1][::-1]
+        log.append(o)
+    return log
+
+
+def test_order_effect_is_found_and_signed():
+    log = _balanced(16)
+    fx = bench.order_effects(_rows(log, carry=0.05), log)["x"]
+    assert fx["flagged"]
+    assert fx["effect"] > 0.04  # slower when it runs second
+
+
+def test_no_order_effect_is_not_flagged():
+    log = _balanced(16)
+    assert not bench.order_effects(_rows(log, carry=0.0, effect=0.1), log)["x"]["flagged"]
+
+
+def test_counterbalanced_order_cancels_carryover_in_the_estimate():
+    log = _balanced(16)
+    res = bench.analyse(_rows(log, carry=0.08, effect=0.0, noise=0.0005))
+    assert abs(res[0]["ratio"] - 1) < 0.08  # the median sits between +c and -c, never at +c on both sides
+
+
+def test_state_changes_reports_throttle_heat_and_settings():
+    before = {"governors": ["performance"], "turbo": False, "throttle_events": 0, "max_temp_c": 50.0, "gpus": None}
+    after = {"governors": ["powersave"], "turbo": True, "throttle_events": 4, "max_temp_c": 80.0, "gpus": None}
+    w = " ".join(doctor.state_changes(before, after))
+    for word in ("governor", "Turbo", "4 thermal throttle", "rose 30 C"):
+        assert word in w
+    assert doctor.state_changes(before, before) == []
+
+
+def test_machine_state_is_read_only_and_well_formed():
+    s = doctor.machine_state()
+    assert set(s) >= {"cpu_mhz_mean", "max_temp_c", "governors", "turbo", "throttle_events", "load_1m", "gpus"}
+
+
+def test_cpu_list_parsing():
+    assert doctor._cpu_list("0-3,8,10-11") == [0, 1, 2, 3, 8, 10, 11]

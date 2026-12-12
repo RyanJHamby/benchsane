@@ -276,6 +276,11 @@ def cmd_check(args):
     return 4 if args.fail and c["verdict"] in check_mod.ACCUSING else 0
 
 
+def _parse_cpus(spec):
+    from .doctor import _cpu_list
+    return set(_cpu_list(spec))
+
+
 def cmd_bench(args):
     def progress(i, n):
         print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
@@ -283,7 +288,8 @@ def cmd_bench(args):
     try:
         r = bench_mod.run_bench(args.tool, args.run, args.output, args.base, args.head, runs=args.runs, setup=args.setup,
                                 warmup=args.warmup, max_minutes=args.max_minutes, aa=args.aa, seed=args.seed,
-                                alpha=args.alpha, min_effect=args.min_effect, progress=progress)
+                                alpha=args.alpha, min_effect=args.min_effect, progress=progress,
+                                cpus=_parse_cpus(args.cpus) if args.cpus else None)
     except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
         detail = getattr(e, "stderr", None) or ""
         print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
@@ -490,6 +496,7 @@ def parser():
     bn.add_argument("--alpha", type=float, default=0.05, help="family-wise false-alarm rate across the suite (default 0.05)")
     bn.add_argument("--min-effect", type=float, default=0.01, help="changes smaller than this fraction count as no real change")
     bn.add_argument("--seed", type=int)
+    bn.add_argument("--cpus", help="pin the suite to these CPUs, e.g. 2-5 or 0,2,4 (Linux); on hybrid CPUs, the performance cores")
     bn.add_argument("--out", help="directory for bench.json and summary.md")
     bn.add_argument("--fail-on-regression", action="store_true", help="exit 3 if any benchmark is slower (same as compare)")
     bn.add_argument("--json", action="store_true")

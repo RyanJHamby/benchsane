@@ -7,6 +7,7 @@ import platform
 import shutil
 import subprocess
 from dataclasses import asdict, dataclass
+from typing import Any
 
 from . import formats
 
@@ -187,6 +188,96 @@ def throttle_total():
     return total
 
 
+def _cpu_list(text):
+    """Parse a Linux CPU list such as '0-7,16'."""
+    out = []
+    for part in (text or "").split(","):
+        if "-" in part:
+            lo, hi = part.split("-")
+            out.extend(range(int(lo), int(hi) + 1))
+        elif part.strip():
+            out.append(int(part))
+    return out
+
+
+def hybrid_cores():
+    """(performance cores, efficiency cores) on a hybrid CPU (Intel P/E cores), or None."""
+    p, e = read("/sys/devices/cpu_core/cpus"), read("/sys/devices/cpu_atom/cpus")
+    if p and e:
+        return _cpu_list(p), _cpu_list(e)
+    return None
+
+
+def _hybrid():
+    h = hybrid_cores()
+    if not h:
+        return Check("cpu.hetero", OK, "No hybrid (P/E) core split exposed.", card="cpu.hetero")
+    p, _ = h
+    spec = read("/sys/devices/cpu_core/cpus")
+    return Check("cpu.hetero", WARN, f"Hybrid CPU: {len(p)} performance and {len(h[1])} efficiency cores. "
+                 "The scheduler can move a run between core types.",
+                 f"benchsane bench --cpus {spec} ...  # or: taskset -c {spec} <command>", "cpu.hetero")
+
+
+def machine_state() -> dict[str, Any]:
+    """Snapshot of the machine state that changes speed between runs. Missing values are None; read-only, no root."""
+    freqs = []
+    for f in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq"):
+        v = read(f)
+        if v and v.isdigit():
+            freqs.append(int(v) / 1000)
+    temps = []
+    for z in glob.glob("/sys/class/thermal/thermal_zone*/temp"):
+        v = read(z)
+        if v and v.lstrip("-").isdigit():
+            temps.append(int(v) / 1000)
+    governors = sorted({read(g) for g in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor")} - {None})
+    no_turbo = read("/sys/devices/system/cpu/intel_pstate/no_turbo")
+    boost = read("/sys/devices/system/cpu/cpufreq/boost")
+    turbo = {"0": True, "1": False}.get(no_turbo or "") if no_turbo is not None else {"1": True, "0": False}.get(boost or "")
+    load = read("/proc/loadavg")
+    state: dict[str, Any] = {
+        "cpu_mhz_mean": round(sum(freqs) / len(freqs), 1) if freqs else None,
+        "max_temp_c": max(temps) if temps else None,
+        "governors": governors or None,
+        "turbo": turbo,
+        "throttle_events": throttle_total() if glob.glob("/sys/devices/system/cpu/cpu[0-9]*/thermal_throttle") else None,
+        "load_1m": float(load.split()[0]) if load else None,
+        "gpus": None,
+    }
+    for reasons in ("clocks_event_reasons.active", "clocks_throttle_reasons.active"):
+        q = run(["nvidia-smi", f"--query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw,pstate,{reasons}",
+                 "--format=csv,noheader,nounits"], timeout=10)
+        if q:
+            gpus = []
+            for line in q.splitlines():
+                f = [x.strip() for x in line.split(",")]
+                if len(f) >= 6:
+                    gpus.append({"sm_mhz": f[0], "mem_mhz": f[1], "temp_c": f[2], "power_w": f[3], "pstate": f[4], "throttle": f[5]})
+            state["gpus"] = gpus or None
+            break
+    return state
+
+
+def state_changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """Plain-language warnings for machine state that changed between two snapshots."""
+    w = []
+    if before.get("governors") != after.get("governors"):
+        w.append(f"CPU governor changed during the run ({before.get('governors')} -> {after.get('governors')}).")
+    if before.get("turbo") != after.get("turbo"):
+        w.append(f"Turbo/boost changed during the run ({before.get('turbo')} -> {after.get('turbo')}).")
+    t0, t1 = before.get("throttle_events"), after.get("throttle_events")
+    if t0 is not None and t1 is not None and t1 > t0:
+        w.append(f"{t1 - t0} thermal throttle events during the run: the CPU slowed itself. See linux.thermal.")
+    c0, c1 = before.get("max_temp_c"), after.get("max_temp_c")
+    if c0 is not None and c1 is not None and c1 - c0 >= 15:
+        w.append(f"The hottest sensor rose {c1 - c0:.0f} C during the run ({c0:.0f} -> {c1:.0f} C); expect lower boost clocks late in the run.")
+    for i, (g0, g1) in enumerate(zip(before.get("gpus") or [], after.get("gpus") or [])):
+        if g1.get("throttle") not in (g0.get("throttle"), "0x0000000000000000", "0x0000000000000001", "[N/A]"):
+            w.append(f"GPU {i} reports clock limit reasons {g1.get('throttle')} at the end of the run (power, thermal or sync boost). See gpu.state.")
+    return w
+
+
 def _thermal():
     paths = glob.glob("/sys/devices/system/cpu/cpu[0-9]*/thermal_throttle/core_throttle_count")
     if not paths:
@@ -319,7 +410,7 @@ def run_checks():
     system = platform.system()
     checks = [_load(), _env(), _git()]
     if system == "Linux":
-        for fn in (_governor, _turbo, _smt, _aslr, _clocksource, _thp, _swap, _mitigations, _cstates, _isolation, _numa, _perf_access, _power, _thermal, _virt, _container, _cgroup):
+        for fn in (_governor, _turbo, _smt, _hybrid, _aslr, _clocksource, _thp, _swap, _mitigations, _cstates, _isolation, _numa, _perf_access, _power, _thermal, _virt, _container, _cgroup):
             checks.append(fn())
     elif system == "Darwin":
         checks.extend(_darwin_checks())
