@@ -1,0 +1,1 @@
+Fixture outputs copied from [benchmark-action/github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) (`test/data/extract/`, MIT licence; see LICENSE.txt in this directory). The tests check that `benchsane.suites` reads the same benchmark names and values that project's own snapshot records for these files.
