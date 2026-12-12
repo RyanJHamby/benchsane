@@ -2,7 +2,7 @@
 # one runner, and fail only on changes that are real. Works on GitLab.com and self-managed GitLab.
 #
 #   include:
-#     - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.2.1
+#     - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
 #       inputs:
 #         tool: go
 #         run: go test -bench . -run '^$' > output.txt
@@ -10,7 +10,7 @@
 #         image: golang:1.23            # any image with your toolchain and python3 >= 3.10
 #
 # Air-gapped: copy this file into your own component project and set `install` to a mirror,
-# e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.2.1".
+# e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.3.0".
 spec:
   inputs:
     tool:
@@ -41,7 +41,7 @@ spec:
       default: benchsane
     install:
       description: "How to install benchsane in the job"
-      default: "python3 -m pip install --quiet benchsane==0.2.1"
+      default: "python3 -m pip install --quiet benchsane==0.3.0"
 ---
 "$[[ inputs.job-name ]]":
   stage: $[[ inputs.stage ]]

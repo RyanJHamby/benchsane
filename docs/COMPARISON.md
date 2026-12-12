@@ -13,6 +13,12 @@ what the tool's own documentation says it does, as of December 2026. Corrections
 | Keeps history and dashboards | No | Yes (charts on GitHub Pages) | Yes | Yes |
 | Reads `cargo`, `go`, `pytest`, `benchmarkjs`, `googlecpp`, `catch2`, custom JSON | Yes, same `tool` names as github-action-benchmark | Yes | Yes, through adapters | Through its own language integrations |
 
+Also worth knowing: [cbdr](https://github.com/asayers/cbdr) by asayers takes the same paired approach (it
+samples two builds alternately and estimates the difference in means) and its README is an excellent
+explanation of why comparing against a stored run fails. benchsane differs in the test (exact sign test on
+medians, no normality assumption), the suite-wide correction, the github-action-benchmark formats and Action,
+and the machine-state checks.
+
 ## When to use which
 
 - **You want PR checks that don't fire on runner noise, with nothing to host:** benchsane. It measures base and PR in the same job, so a faster or slower runner affects both sides equally. [Measured false-alarm and detection rates on GitHub runners](calibration/threshold-vs-paired.md).
@@ -37,4 +43,5 @@ what the tool's own documentation says it does, as of December 2026. Corrections
 
 - github-action-benchmark: [README](https://github.com/benchmark-action/github-action-benchmark) (`alert-threshold`, data branch).
 - Bencher: [Thresholds and alerts](https://bencher.dev/docs/explanation/thresholds), [self-hosting](https://bencher.dev/docs/).
+- cbdr: [README](https://github.com/asayers/cbdr).
 - CodSpeed: [CPU simulation](https://codspeed.io/docs/instruments/cpu), [walltime and macro runners](https://codspeed.io/docs/instruments/walltime).
