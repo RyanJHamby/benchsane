@@ -5,12 +5,18 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- The GitHub Action gains `mode: claim`: it reads the speed claim from the PR description (or the `claim` input), runs `benchsane check` on the PR's base and head, writes the verdict and evidence block to the job summary, and sets `verdict` and `report` outputs. Example workflow in `docs/action/claim.workflow.yml`. The default `mode: compare` is unchanged.
+- `benchsane check --base REF --cmd CMD --claim "2x faster"` (or `--claim-from pr.md`): runs the command on two git refs in temporary worktrees and returns a claim verdict (supported, smaller-than-claimed, not-supported, contradicted, inconclusive, below-detection-floor) with an evidence block. Verdicts against a claim use 99% intervals and are only issued on calibrated hosts. New schema `benchsane.check/v1`. See `docs/CHECK.md`.
+- `ab` can run each arm in its own directory (`run_ab(..., cwds=(base_dir, head_dir))`).
+- `benchsane claims FILE`: lists the speed claims in a PR body or commit message, with direction and, when the text states a single value, the claimed time ratio. Rule-based (`benchsane.claims`), scored on a hand-labelled corpus of 320 public PR sentences in `tests/data/`.
+- `benchsane plan --from FILE --effect 0.05`: how many randomized blocks an `ab` run needs to detect a given change, by simulating from A/A noise you've measured (an `ab --aa` samples.json or a calibration.json) with the same sign-test interval `ab` uses. New schema `benchsane.plan/v1`. The bundled Skill tells agents to size runs this way.
 - `benchsane calibrate`: measures this host's A/A false-positive rate and detection power for planted slowdowns, keeps raw paired samples, and can re-score or pool saved runs (`--rescore`). New schema `benchsane.calibration/v1`. See `docs/calibration/`.
 - Evidence blocks (draft `benchsane.evidence/v0`): `export --to evidence` writes a claim's numbers, method, sample hash and rerun command as a fenced block for PR bodies; `benchsane evidence verify` checks blocks for consistency and, with `--samples`, recomputes them. See `docs/EVIDENCE.md`.
 - `calibrate --ci-method sign` and `stats.ratio_ci(..., method="sign")`: an exact order-statistic (sign-test) interval for the median paired ratio, which never runs narrower than its level. Re-scoring a saved run keeps its method unless you pass a new one. The default is still the percentile bootstrap.
 - The bundled Skill now tells agents to measure before claiming a speedup, claim only what the verdict supports, and attach an evidence block. The MCP server gains a read-only `verify_evidence` tool.
 
 ### Changed
+- `ab` now uses the exact sign-test interval by default (`--ci-method bootstrap` for the old behaviour). Calibration on GitHub runners showed the percentile bootstrap running slightly narrow. Results, comparisons and evidence blocks name the method in `comparison.ci.method` (`sign_test_exact` or `percentile_bootstrap`), and `evidence verify --samples` recomputes with that method. With too few blocks for the requested level, `ab` reports the full range of ratios and warns about the coverage it actually has.
 - Renamed the project and package to `benchsane`; environment variables are now `BENCHSANE_KB_PATH` and `BENCHSANE_PAD`; the console scripts are `benchsane` and `benchsane-mcp`; schema ids are `benchsane.<name>/v1`.
 - Minimum Python is now 3.10.
 - The version now lives only in `src/benchsane/__init__.py`.

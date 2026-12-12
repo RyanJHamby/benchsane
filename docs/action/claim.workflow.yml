@@ -1,0 +1,22 @@
+# Copy to .github/workflows/benchsane-claim.yml. It checks the speed claim in each PR's description
+# by running your benchmark on the PR's base and head commits on a Linux runner.
+name: benchsane claim check
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+permissions:
+  contents: read
+jobs:
+  claim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # both the base and head commits must be available
+      - uses: RyanJHamby/benchsane@main
+        id: benchsane
+        with:
+          mode: claim
+          command: python bench/run.py   # your benchmark: one run per process, exits 0
+          # setup: pip install -e .      # optional: run once in each ref before measuring
+          runs: "30"

@@ -6,7 +6,7 @@ v0.1 is early. Here is what it doesn't do yet, with the riskiest gaps first. Con
 
 - **Benchmark as a test.** Rot detection, keeping benchmarks in CI, a budget for their runtime.
 - **Injecting a known slowdown** as a standard calibration step. `benchsane calibrate` now does this for a built-in workload ([docs](calibration/README.md)); a mode that plants a slowdown in your own command is still open.
-- **Sample-size planning.** Estimate the runs needed from the A/A noise floor and the target effect. Probably the most useful next feature.
+- **Sample-size planning.** `benchsane plan` now simulates from measured A/A noise. Still open: planning for unpaired `compare` and for suites.
 - **Regression triage.** Bisecting performance, handling noisy bisects, separating a code change from a toolchain change.
 - **Tail-latency diagnosis.** Off-CPU, scheduler latency, GC logs, page faults.
 - **Concurrency.** Lock contention, false sharing, thread oversubscription, coordinating multi-thread starts.
@@ -25,7 +25,7 @@ v0.1 is early. Here is what it doesn't do yet, with the riskiest gaps first. Con
 | `nvidia-smi` parsing | Untested on a real GPU | Test on a GPU instance |
 | Windows | `ab` uses `os.wait4`, so it won't work there. `doctor` is minimal | Decide whether Windows matters at all |
 | `ab` measures only wall time plus rusage | No perf counters | Add optional `perf stat` capture |
-| Bootstrap at low n | Percentile bootstrap intervals can be narrow on small samples | The false-positive test uses simulated normal data only. Check it on real A/A runs |
+| Bootstrap at low n | Percentile bootstrap intervals ran narrow on real A/A runs (GitHub runners, Dec 2026) | `ab` now defaults to the exact sign-test interval. `compare` (unpaired) still uses the bootstrap |
 | No multi-comparison correction | A suite of many benchmarks will show false hits | Add when `compare` handles suites |
 | Unverified cards | Some could be wrong | Upgrade as you use them, and date the checks |
 | Card staleness | Versions and tool state go out of date | Add a `verified:` date, and a scheduled link check |

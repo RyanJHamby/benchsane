@@ -1,0 +1,148 @@
+"""Check a speed claim: run one benchmark command on two git refs and say whether the data back the claim.
+
+The two refs are checked out as detached git worktrees in a temporary directory, so the caller's
+working tree is never touched. Both arms run the same command, interleaved in randomized blocks as in
+`ab`. The verdict compares the claimed time ratio (new over old) with the measured interval:
+
+- supported: the 95% interval is entirely faster (for a "faster" claim) and doesn't rule out the claim
+- smaller-than-claimed: faster, but the 99% interval rules out an effect as big as the claim
+- not-supported: the 99% interval includes no change and rules out the claimed effect
+- contradicted: the 99% interval is entirely in the other direction
+- inconclusive: none of the above at this sample size
+- below-detection-floor: the claimed effect is smaller than the host's calibrated minimum detectable effect
+
+Verdicts that say a claim is wrong (smaller-than-claimed, not-supported, contradicted) are only issued
+on a calibrated host: Linux, where GitHub-runner calibration met the gates, or a host whose own
+calibration file is given. Elsewhere they become inconclusive and the reason says why.
+"""
+from __future__ import annotations
+
+import os
+import platform
+import shlex
+import subprocess
+import tempfile
+
+from . import evidence as evidence_mod
+from . import formats
+from .ab import run_ab
+from .stats import ratio_ci
+
+SCHEMA_CHECK = "benchsane.check/v1"
+ACCUSING = ("smaller-than-claimed", "not-supported", "contradicted")
+SUPPORT_LEVEL, ACCUSE_LEVEL = 0.95, 0.99
+
+
+def _git(args, cwd=None):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def judge(direction, claimed_ratio, ci95, ci99, mde=None, calibrated=True):
+    """The claim verdict and a one-line reason. Ratios are new/old time; direction is "faster" or "slower"."""
+    flip = direction == "slower"
+
+    # Work in "faster" terms: for a slower claim, invert every ratio so smaller still means the claim holds.
+    def f(x):
+        return 1 / x if flip else x
+
+    _lo95, hi95 = sorted((f(ci95["lo"]), f(ci95["hi"])))
+    lo99, hi99 = sorted((f(ci99["lo"]), f(ci99["hi"])))
+    rc = None if claimed_ratio is None else f(claimed_ratio)
+    if rc is not None and mde is not None and abs(1 - rc) < mde:
+        return "below-detection-floor", f"the claimed {abs(1 - rc) * 100:.1f}% is under this host's detectable {mde * 100:.1f}%"
+    if lo99 > 1:
+        v, why = "contradicted", f"{'faster' if flip else 'slower'} with 99% confidence"
+    elif hi95 < 1 and (rc is None or rc >= lo99):
+        return "supported", f"{direction} with 95% confidence" + ("" if rc is None else ", consistent with the claimed size")
+    elif hi95 < 1:
+        v, why = "smaller-than-claimed", f"{direction}, but the 99% interval rules out an effect as large as claimed"
+    elif rc is not None and lo99 <= 1 <= hi99 and rc < lo99:
+        v, why = "not-supported", "no detectable change, and the 99% interval rules out the claimed effect"
+    else:
+        return "inconclusive", "the interval is too wide to decide at this sample size"
+    if not calibrated:
+        return "inconclusive", f"would be {v} ({why}), but this host isn't calibrated for verdicts against a claim"
+    return v, why
+
+
+def host_calibrated(calibration=None):
+    """Linux runners passed the false-alarm gate in the Dec 2026 calibration; others need their own file."""
+    if calibration is not None:
+        aa = calibration["results"]["by_n"][str(calibration["results"]["runs"])]["aa"]
+        rate = (aa.get(str(ACCUSE_LEVEL)) or {}).get("rate")
+        return rate is not None and rate <= 0.01
+    return platform.system() == "Linux"
+
+
+def mde_from(calibration):
+    if not calibration:
+        return None
+    r = calibration["results"]
+    return r["by_n"][str(r["runs"])]["mde_80"].get(str(SUPPORT_LEVEL))
+
+
+def _claim_arg(claim):
+    """An explicit --claim that reproduces this claim's direction and size."""
+    r = claim.get("ratio")
+    if r is None:
+        return claim["direction"]
+    return f"{1 / r:.6g}x faster" if claim["direction"] == "faster" else f"{r:.6g}x slower"
+
+
+def run_check(cmd, base, head, claim, runs=30, warmup=2, setup=None, seed=None, calibration=None, repo=".", out=None, progress=None):
+    """claim is a classify()/parse_claim() dict with direction and ratio (ratio may be None)."""
+    repo = _git(["rev-parse", "--show-toplevel"], cwd=repo)
+    shas = {name: _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=repo) for name, ref in (("base", base), ("head", head))}
+    with tempfile.TemporaryDirectory(prefix="benchsane-check-") as tmp:
+        dirs = {}
+        try:
+            for name, sha in shas.items():
+                dirs[name] = os.path.join(tmp, name)
+                _git(["worktree", "add", "--detach", "--quiet", dirs[name], sha], cwd=repo)
+                if setup:
+                    subprocess.run(setup, shell=True, cwd=dirs[name], check=True, capture_output=True)
+            result, env = run_ab(cmd, cmd, runs=runs, warmup=warmup, seed=seed, out=out, progress=progress,
+                                 cwds=(dirs["base"], dirs["head"]))
+        finally:
+            for d in dirs.values():
+                subprocess.run(["git", "worktree", "remove", "--force", d], cwd=repo, capture_output=True, check=False)
+    a = [s[formats.PRIMARY_METRIC] for s in result["samples"]["A"]]
+    b = [s[formats.PRIMARY_METRIC] for s in result["samples"]["B"]]
+    ci95 = ratio_ci(a, b, paired=True, level=SUPPORT_LEVEL, method="sign")
+    ci99 = ratio_ci(a, b, paired=True, level=ACCUSE_LEVEL, method="sign")
+    calibrated = host_calibrated(calibration)
+    verdict, reason = judge(claim["direction"], claim.get("ratio"), ci95, ci99, mde_from(calibration), calibrated)
+    block = evidence_mod.from_result(result, env)
+    block["refs"] = {"base": shas["base"], "head": shas["head"], "commit": shas["head"], "dirty": False}
+    block["rerun"] = " ".join(shlex.quote(p) for p in ["benchsane", "check", "--base", shas["base"], "--head", shas["head"],
+                                                       "--cmd", cmd, "--claim", _claim_arg(claim),
+                                                       "--runs", str(runs), "--seed", str(result["design"]["seed"])]
+                              + (["--setup", setup] if setup else []))
+    return {
+        "schema": SCHEMA_CHECK, "tool": formats.tool(), "created_at": formats.now(),
+        "claim": {k: claim.get(k) for k in ("text", "direction", "ratio", "basis")},
+        "refs": shas, "command": cmd, "setup": setup,
+        "measured": {"ratio": ci95["ratio"], "ci95": [ci95["lo"], ci95["hi"]], "ci99": [ci99["lo"], ci99["hi"]], "blocks": runs},
+        "host_calibrated": calibrated,
+        "verdict": verdict, "reason": reason,
+        "evidence": block,
+    }
+
+
+def _pct(r):
+    return f"{(r - 1) * 100:+.1f}%"
+
+
+def render(c):
+    m, cl = c["measured"], c["claim"]
+    claimed = "" if cl["ratio"] is None else f" (claimed time change {_pct(cl['ratio'])})"
+    measured = (f"- Measured: time change {_pct(m['ratio'])}, 95% CI {_pct(m['ci95'][0])} to {_pct(m['ci95'][1])}, "
+                f"99% CI {_pct(m['ci99'][0])} to {_pct(m['ci99'][1])}, {m['blocks']} paired blocks")
+    lines = [f"**benchsane: {c['verdict']}.** {c['reason'][0].upper() + c['reason'][1:]}.", "",
+             f"- Claim: {cl.get('text') or cl['direction']}{claimed}",
+             measured,
+             f"- Refs: base {c['refs']['base'][:12]}, head {c['refs']['head'][:12]}; command `{c['command']}`"]
+    if not c["host_calibrated"]:
+        lines.append("- This host isn't calibrated, so verdicts against the claim are withheld. Run on a Linux GitHub runner or pass --calibration.")
+    lines += ["", evidence_mod.render(c["evidence"])]
+    return "\n".join(lines)

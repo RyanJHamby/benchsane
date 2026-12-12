@@ -1,27 +1,56 @@
 name: benchsane
-description: Compare benchmark results soundly and report whether the runner is fit to measure on.
+description: Check speed claims in pull requests against measurements, or compare benchmark results soundly.
 branding:
   icon: activity
   color: orange
 inputs:
+  mode:
+    description: "compare (two result files) or claim (check the PR's speed claim by running a command on base and head)"
+    default: compare
   baseline:
-    description: Baseline result file (hyperfine, Google Benchmark, pyperf or plain numbers)
-    required: true
+    description: "compare mode: baseline result file (hyperfine, Google Benchmark, pyperf or plain numbers)"
+    default: ""
   candidate:
-    description: Candidate result file
-    required: true
+    description: "compare mode: candidate result file"
+    default: ""
   min-effect:
-    description: Smallest effect that counts, as a fraction
+    description: "compare mode: smallest effect that counts, as a fraction"
     default: "0.01"
   fail-on-regression:
-    description: Fail the job if the candidate is slower
+    description: "compare mode: fail the job if the candidate is slower"
     default: "false"
+  command:
+    description: "claim mode: benchmark command, run from the repository root of each ref"
+    default: ""
+  setup:
+    description: "claim mode: command run once in each ref before measuring, such as a build"
+    default: ""
+  claim:
+    description: "claim mode: explicit claim such as '2x faster'; when empty, the claim is read from the PR description"
+    default: ""
+  base:
+    description: "claim mode: baseline ref; defaults to the PR's base commit"
+    default: ""
+  runs:
+    description: "claim mode: randomized blocks per arm"
+    default: "30"
+  fail-on-verdict-against:
+    description: "claim mode: fail the job when the verdict is smaller-than-claimed, not-supported or contradicted"
+    default: "false"
+outputs:
+  verdict:
+    description: "claim mode: the claim verdict, or no-claim"
+    value: ${{ steps.claim.outputs.verdict }}
+  report:
+    description: "claim mode: path to the Markdown report (summary plus evidence block), for posting as a comment"
+    value: ${{ steps.claim.outputs.report }}
 runs:
   using: composite
   steps:
     - shell: bash
       run: python3 -m pip install --quiet "$GITHUB_ACTION_PATH"
-    - shell: bash
+    - if: inputs.mode == 'compare'
+      shell: bash
       env:
         BASELINE: ${{ inputs.baseline }}
         CANDIDATE: ${{ inputs.candidate }}
@@ -37,4 +66,50 @@ runs:
         { echo "## benchsane"; echo '```'; echo "$out"; echo '```';
           echo "### Runner"; echo '```'; echo "$doc"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         echo "$out"
+        exit "$rc"
+    - if: inputs.mode == 'claim'
+      id: claim
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        SETUP: ${{ inputs.setup }}
+        CLAIM: ${{ inputs.claim }}
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        RUNS: ${{ inputs.runs }}
+        FAIL: ${{ inputs.fail-on-verdict-against }}
+      run: |
+        # The PR description is untrusted: it only ever reaches benchsane as a file, never through the shell.
+        work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"; report="$work/report.md"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        if [ -z "$COMMAND" ] || [ -z "$BASE" ]; then
+          echo "::error::claim mode needs a command and a base ref (run on pull_request, or set base)"; exit 2
+        fi
+        args=(check --cmd "$COMMAND" --base "$BASE" --head HEAD --runs "$RUNS" --out "$work/run")
+        [ -n "$SETUP" ] && args+=(--setup "$SETUP")
+        [ "$FAIL" = "true" ] && args+=(--fail)
+        if [ -n "$CLAIM" ]; then
+          args+=(--claim "$CLAIM")
+        else
+          python3 -c 'import json, os, sys; e = json.load(open(os.environ["GITHUB_EVENT_PATH"])); sys.stdout.write((e.get("pull_request") or {}).get("body") or "")' > "$work/pr-body.md"
+          if ! benchsane claims "$work/pr-body.md" > /dev/null; then
+            echo "verdict=no-claim" >> "$GITHUB_OUTPUT"
+            echo "**benchsane:** no speed claim found in the PR description, so nothing was measured." | tee "$report" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          args+=(--claim-from "$work/pr-body.md")
+        fi
+        set +e
+        benchsane "${args[@]}" --json > "$work/check.json"; rc=$?
+        set -e
+        if [ ! -s "$work/check.json" ]; then exit "$rc"; fi
+        python3 - "$work/check.json" "$report" <<'PY'
+        import json, os, sys
+        from benchsane import check
+        c = json.load(open(sys.argv[1]))
+        open(sys.argv[2], "w").write(check.render(c))
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"verdict={c['verdict']}\n")
+        PY
+        cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        cat "$report"
         exit "$rc"
