@@ -20,8 +20,43 @@ def _pct(sorted_xs, q):
     return sorted_xs[lo] + (sorted_xs[hi] - sorted_xs[lo]) * (i - lo)
 
 
-def ratio_ci(a, b, paired=False, level=0.95, resamples=5000, seed=1):
-    """Ratio b/a of medians (or median of pairwise ratios) with a percentile-bootstrap CI."""
+def sign_ci(xs, level=0.95):
+    """Exact distribution-free interval for the median of xs, from order statistics (sign-test inversion).
+
+    Coverage is at least `level` for independent draws, with no assumption about the shape of the
+    distribution. Returns (lo, hi, achieved_level); (-inf, inf, 1.0) when n is too small for `level`.
+    """
+    xs = sorted(xs)
+    n = len(xs)
+    alpha = (1 - level) / 2
+    cdf, k = 0.0, 0
+    for j in range(n):
+        p = math.comb(n, j) / 2 ** n
+        if cdf + p > alpha:
+            break
+        cdf += p
+        k = j + 1
+    if k == 0:
+        return -math.inf, math.inf, 1.0
+    return xs[k - 1], xs[n - k], 1 - 2 * cdf
+
+
+def ratio_ci(a, b, paired=False, level=0.95, resamples=5000, seed=1, method="bootstrap"):
+    """Ratio b/a of medians (or median of pairwise ratios) with a CI.
+
+    method "bootstrap" is a percentile bootstrap. method "sign" (paired only) is the exact order-statistic
+    interval from `sign_ci`, which is wider at small n but never runs narrow.
+    """
+    if method == "sign":
+        if not paired or len(a) != len(b):
+            raise ValueError("the sign interval needs paired samples of equal length")
+        logs = [math.log(y / x) for x, y in zip(a, b)]
+        lo, hi, achieved = sign_ci(logs, level)
+        return {"ratio": math.exp(st.median(logs)), "lo": math.exp(lo) if lo > -math.inf else 0.0,
+                "hi": math.exp(hi) if hi < math.inf else math.inf, "level": level, "paired": True,
+                "method": "sign", "achieved_level": achieved}
+    if method != "bootstrap":
+        raise ValueError(f"unknown interval method {method!r}")
     rng = random.Random(seed)
     if paired:
         if len(a) != len(b):

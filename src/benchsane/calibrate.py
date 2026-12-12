@@ -68,9 +68,12 @@ def run_trial(iterations, effect, runs, warmup, rng):
     return pairs
 
 
-def _call(pairs, level, resamples, seed):
+CI_METHODS = {"bootstrap": "percentile_bootstrap", "sign": "sign_test_exact"}
+
+
+def _call(pairs, level, resamples, seed, method="bootstrap"):
     a, b = [p[0] for p in pairs], [p[1] for p in pairs]
-    ci = ratio_ci(a, b, paired=True, level=level, resamples=resamples, seed=seed)
+    ci = ratio_ci(a, b, paired=True, level=level, resamples=resamples, seed=seed, method=method)
     if ci["lo"] <= 1 <= ci["hi"]:
         return "none", ci
     return ("slower" if ci["lo"] > 1 else "faster"), ci
@@ -85,7 +88,7 @@ def _subsample(pairs, n):
     return pairs[:n] if n else pairs
 
 
-def score(trials, levels=DEFAULT_LEVELS, resamples=2000, n_values=None):
+def score(trials, levels=DEFAULT_LEVELS, resamples=2000, n_values=None, method="bootstrap"):
     """Turn raw trials into rates. `trials` maps "aa" and effect strings like "0.05" to lists of trials.
 
     A/A hits are false positives (interval excludes 1 in either direction). Planted hits are trials
@@ -97,7 +100,7 @@ def score(trials, levels=DEFAULT_LEVELS, resamples=2000, n_values=None):
     for n in n_values:
         row = {"aa": {}, "effects": []}
         for level in levels:
-            calls = [_call(_subsample(t, n), level, resamples, seed=i)[0] for i, t in enumerate(trials.get("aa", []))]
+            calls = [_call(_subsample(t, n), level, resamples, seed=i, method=method)[0] for i, t in enumerate(trials.get("aa", []))]
             row["aa"][str(level)] = _rate(sum(c != "none" for c in calls), len(calls))
         for key in sorted((k for k in trials if k != "aa"), key=float):
             ts = trials[key]
@@ -105,7 +108,7 @@ def score(trials, levels=DEFAULT_LEVELS, resamples=2000, n_values=None):
             for level in levels:
                 calls = []
                 for i, t in enumerate(ts):
-                    call, ci = _call(_subsample(t, n), level, resamples, seed=i)
+                    call, ci = _call(_subsample(t, n), level, resamples, seed=i, method=method)
                     calls.append(call)
                     if level == levels[0]:
                         points.append(ci["ratio"] - 1)
@@ -132,7 +135,7 @@ def minimum_detectable(effects, level, power=0.8):
 
 
 def calibrate(trials=50, runs=30, warmup=2, effects=DEFAULT_EFFECTS, target_seconds=0.1, levels=DEFAULT_LEVELS,
-              n_values=(10, 20), seed=None, resamples=2000, out=None, progress=None):
+              n_values=(10, 20), seed=None, resamples=2000, out=None, progress=None, method="bootstrap"):
     seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
     rng = random.Random(seed)
     env = capture()
@@ -150,8 +153,8 @@ def calibrate(trials=50, runs=30, warmup=2, effects=DEFAULT_EFFECTS, target_seco
         "design": {"workload": "python_loop", "target_seconds": target_seconds, "iterations": iterations,
                    "startup_seconds": startup, "trials": trials, "runs": runs, "warmup_rounds": warmup,
                    "effects": list(effects), "levels": list(levels), "statistic": "median_of_paired_ratios",
-                   "ci_method": "percentile_bootstrap", "resamples": resamples, "seed": seed},
-        "results": score(raw, levels, resamples, n_values),
+                   "ci_method": CI_METHODS[method], "resamples": resamples, "seed": seed},
+        "results": score(raw, levels, resamples, n_values, method),
         "elapsed_seconds": round(time.time() - started, 3),
         "trials": raw,
     }
@@ -166,13 +169,14 @@ def calibrate(trials=50, runs=30, warmup=2, effects=DEFAULT_EFFECTS, target_seco
     return result, env
 
 
-def rescore(result, levels=None, resamples=None, n_values=None):
-    """Re-score saved trials, for example with another confidence level or fewer blocks."""
+def rescore(result, levels=None, resamples=None, n_values=None, method=None):
+    """Re-score saved trials, for example with another confidence level, interval method or fewer blocks."""
     d = result["design"]
     levels = tuple(levels or d["levels"])
     resamples = resamples or d["resamples"]
-    new = dict(result, results=score(result["trials"], levels, resamples, n_values), created_at=formats.now(), tool=formats.tool())
-    new["design"] = dict(d, levels=list(levels), resamples=resamples)
+    method = method or {v: k for k, v in CI_METHODS.items()}[d["ci_method"]]
+    new = dict(result, results=score(result["trials"], levels, resamples, n_values, method), created_at=formats.now(), tool=formats.tool())
+    new["design"] = dict(d, levels=list(levels), resamples=resamples, ci_method=CI_METHODS[method])
     return new
 
 
@@ -214,7 +218,8 @@ def render_report(r, env=None):
               f"- Workload: a Python loop of {d['iterations']} iterations in a fresh process, sized to about {d['target_seconds'] * 1000:g} ms. "
               f"Interpreter startup took about {formats.fmt_value(d['startup_seconds'])}, which dilutes planted effects; the effective column is the measured median.",
               f"- {d['trials']} trials per kind, {d['runs']} randomized blocks each, {d['warmup_rounds']} warmup round(s), kinds of trial shuffled together, seed {d['seed']}",
-              f"- Statistic: {d['statistic'].replace('_', ' ')}, {d['ci_method'].replace('_', ' ')} with {d['resamples']} resamples",
+              f"- Statistic: {d['statistic'].replace('_', ' ')}, " + (f"{d['ci_method'].replace('_', ' ')} with {d['resamples']} resamples"
+                                                                       if d["ci_method"] == "percentile_bootstrap" else "exact sign-test (order-statistic) interval"),
               "- A false positive is an A/A trial whose interval excludes 1. Power is the share of planted trials called slower.",
               "- Smaller n values re-score the first n blocks of the same trials. Intervals on rates are Wilson 95%."]
     if env:

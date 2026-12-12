@@ -7,6 +7,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ### Added
 - `benchsane calibrate`: measures this host's A/A false-positive rate and detection power for planted slowdowns, keeps raw paired samples, and can re-score or pool saved runs (`--rescore`). New schema `benchsane.calibration/v1`. See `docs/calibration/`.
 - Evidence blocks (draft `benchsane.evidence/v0`): `export --to evidence` writes a claim's numbers, method, sample hash and rerun command as a fenced block for PR bodies; `benchsane evidence verify` checks blocks for consistency and, with `--samples`, recomputes them. See `docs/EVIDENCE.md`.
+- `calibrate --ci-method sign` and `stats.ratio_ci(..., method="sign")`: an exact order-statistic (sign-test) interval for the median paired ratio, which never runs narrower than its level. Re-scoring a saved run keeps its method unless you pass a new one. The default is still the percentile bootstrap.
 - The bundled Skill now tells agents to measure before claiming a speedup, claim only what the verdict supports, and attach an evidence block. The MCP server gains a read-only `verify_evidence` tool.
 
 ### Changed
