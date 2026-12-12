@@ -20,7 +20,7 @@ Check `/proc/cmdline` and the allowlisted flags (`CFLAGS`, `RUSTFLAGS`, `JAVA_TO
 Install an exact version or, for stronger guarantees, a commit:
 
 ```bash
-uvx benchsane@0.1.0 doctor
+uvx benchsane@0.2.0 doctor
 uvx --from git+https://github.com/RyanJHamby/benchsane@<commit-sha> benchsane doctor
 ```
 
@@ -44,7 +44,7 @@ For MCP, set the same variable in the server's config:
   "mcpServers": {
     "benchsane": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.1.0", "benchsane-mcp"],
+      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.2.0", "benchsane-mcp"],
       "env": { "BENCHSANE_KB_PATH": "/path/to/company-repo/bench-kb" }
     }
   }
