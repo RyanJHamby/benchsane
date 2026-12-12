@@ -1,0 +1,13 @@
+{
+  "name": "benchsane",
+  "description": "benchsane: calibrated benchmark checks for coding agents",
+  "owner": { "name": "Ryan Hamby", "url": "https://github.com/RyanJHamby" },
+  "plugins": [
+    {
+      "name": "benchsane",
+      "source": "./",
+      "description": "Skill + read-only MCP server so your agent measures performance soundly and stops quoting numbers it shouldn't.",
+      "category": "development"
+    }
+  ]
+}

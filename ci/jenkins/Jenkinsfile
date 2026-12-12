@@ -1,0 +1,32 @@
+// benchsane in a Jenkins multibranch pipeline: on pull/merge requests, run the benchmark suite on the
+// PR and its target branch, interleaved on this agent, and fail the build only on real regressions.
+// Needs python3 >= 3.10 and git on the agent. Air-gapped: point pip at your internal index.
+pipeline {
+  agent { label 'bench' }               // a dedicated, quiet agent gives the smallest detectable change
+  options { skipDefaultCheckout(false) }
+  stages {
+    stage('benchsane') {
+      when { changeRequest() }           // PR / MR builds only (CHANGE_TARGET is set)
+      steps {
+        sh '''
+          set -eu
+          python3 -m venv .benchsane-venv
+          .benchsane-venv/bin/pip install --quiet benchsane==0.2.0
+          git fetch --quiet --no-tags origin "+refs/heads/${CHANGE_TARGET}:refs/remotes/origin/${CHANGE_TARGET}"
+          .benchsane-venv/bin/benchsane bench \
+            --tool go \
+            --run "go test -bench . -run '^$' > output.txt" \
+            --output output.txt \
+            --base "$(git merge-base HEAD origin/${CHANGE_TARGET})" --head HEAD \
+            --out benchsane-run --fail-on-regression
+        '''
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'benchsane-run/**', allowEmptyArchive: true
+          sh 'cat benchsane-run/summary.md 2>/dev/null || true'
+        }
+      }
+    }
+  }
+}

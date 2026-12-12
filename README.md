@@ -92,14 +92,23 @@ benchsane evidence verify pr-body.md --samples bench/runs/2026-11-03-new/samples
 
 ## Connect an agent
 
-**Skill (start here).** It costs almost no context until it's needed, and it works with anything that reads `SKILL.md`:
+benchsane gives coding agents a Skill (how to measure, when not to quote a number) and a read-only MCP server with six tools: `kb_search`, `kb_get`, `doctor`, `capture_env`, `compare`, `verify_evidence`. None can run a command or change the system.
 
-```bash
-benchsane install-skill                 # .claude/skills/benchsane
-benchsane install-skill --dir .agents/skills
+**Claude Code** (Skill and MCP server together, as a plugin):
+
+```
+/plugin marketplace add RyanJHamby/benchsane
+/plugin install benchsane@benchsane
 ```
 
-**MCP.** Use this when a client can't use Skills or the agent has no shell. The server uses stdio and offers six tools: `kb_search`, `kb_get`, `doctor`, `capture_env`, `compare`, `verify_evidence`. None can run a command or change the system.
+**Codex:**
+
+```bash
+codex mcp add benchsane -- uvx --python 3.12 --from "benchsane[mcp]==0.2.0" benchsane-mcp
+benchsane install-skill --dir .agents/skills      # the Skill, for agents that read .agents/skills
+```
+
+**Cursor, VS Code, Windsurf, Claude Desktop, Zed and any other MCP client:** add this server (stdio):
 
 ```json
 {
@@ -111,6 +120,15 @@ benchsane install-skill --dir .agents/skills
   }
 }
 ```
+
+**Skill only** (costs almost no context until it's needed; works with anything that reads `SKILL.md`):
+
+```bash
+benchsane install-skill                 # .claude/skills/benchsane
+benchsane install-skill --dir .agents/skills
+```
+
+MCP Registry name: `dev.ryanjhamby/benchsane`.
 
 ## In CI
 
@@ -128,7 +146,9 @@ benchsane install-skill --dir .agents/skills
     fail-on-regression: true
 ```
 
-The Action never needs a write token. Other CI systems run the same commands (`benchsane bench ...`); GitLab and Jenkins examples are coming. For history and dashboards, pair it with [Bencher](https://github.com/bencherdev/bencher) or [CodSpeed](https://codspeed.io).
+The Action never needs a write token.
+
+**GitLab, Jenkins, Forgejo, Gitea and air-gapped runners** run the same command. There's a GitLab CI/CD component, a Jenkinsfile and a Forgejo workflow: see [docs/CI.md](docs/CI.md). For history and dashboards, pair it with [Bencher](https://github.com/bencherdev/bencher) or [CodSpeed](https://codspeed.io).
 
 ## Using it inside a company
 
@@ -138,6 +158,8 @@ See [docs/USING-AT-WORK.md](docs/USING-AT-WORK.md). In short: pin a tag, keep re
 
 - [Methodology](docs/METHODOLOGY.md): exactly how verdicts are computed, the assumptions and the limits
 - [Coming from github-action-benchmark](docs/MIGRATING.md)
+- [CI beyond GitHub](docs/CI.md): GitLab component, Jenkins, Forgejo, air-gapped
+- [Compared with github-action-benchmark, Bencher and CodSpeed](docs/COMPARISON.md), with an FAQ
 - [Calibration](docs/calibration/): measured false-alarm rates and power on GitHub runners
 - [Stability](docs/STABILITY.md): what is versioned and how it can change
 - [The framework](docs/FRAMEWORK.md): the measurement loop and the full configuration matrix

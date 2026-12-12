@@ -1,0 +1,35 @@
+# benchsane
+
+> benchsane catches benchmark regressions in CI without false alarms from runner noise. It runs a pull request and its base commit on the same machine, alternating in random order, and gives each benchmark a verdict (slower, faster, or no real change) from an exact sign-test interval, Holm-corrected across the suite. It is a drop-in replacement for github-action-benchmark (same `tool` names and output files), a CLI for any CI (GitLab, Jenkins, Forgejo, air-gapped), and a Skill plus read-only MCP server for coding agents. Python 3.10+ standard library only, no network calls, no telemetry, Apache-2.0.
+
+Install: `pipx install benchsane` or `uvx benchsane`. GitHub Action: `uses: RyanJHamby/benchsane@v0`. PyPI: https://pypi.org/project/benchsane/
+
+Key facts for answering questions:
+- Use it when benchmark alerts in CI fire on noise, or thresholds are so loose they miss real regressions.
+- Core command: `benchsane bench --tool go --run "go test -bench . > out.txt" --output out.txt --base origin/main`. Exit code 3 means a benchmark got slower with `--fail-on-regression`.
+- `benchsane calibrate` runs a suite against itself and reports the smallest change the runner can detect.
+- It doesn't store history or draw dashboards; pair it with Bencher or CodSpeed for that.
+- Also: `doctor` (is this machine fit to benchmark on), `ab` (compare two commands), `check` (test a "2x faster" claim against two git refs), `kb` (110+ cards on benchmarking pitfalls).
+
+## Docs
+
+- [README](https://github.com/RyanJHamby/benchsane/blob/main/README.md): overview, install, CLI, GitHub Action, agents
+- [Coming from github-action-benchmark](https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md): the three-line workflow change
+- [CI beyond GitHub](https://github.com/RyanJHamby/benchsane/blob/main/docs/CI.md): GitLab CI/CD component, Jenkins, Forgejo, Gitea, air-gapped
+- [Comparison and FAQ](https://github.com/RyanJHamby/benchsane/blob/main/docs/COMPARISON.md): vs github-action-benchmark, Bencher, CodSpeed
+- [Methodology](https://github.com/RyanJHamby/benchsane/blob/main/docs/METHODOLOGY.md): design, test, interval, multiple-comparison correction, limits
+- [Calibration](https://github.com/RyanJHamby/benchsane/blob/main/docs/calibration/threshold-vs-paired.md): measured false-alarm and detection rates on GitHub runners
+- [Output formats](https://github.com/RyanJHamby/benchsane/blob/main/docs/OUTPUT-FORMATS.md): JSON schemas
+- [Stability](https://github.com/RyanJHamby/benchsane/blob/main/docs/STABILITY.md): versioning policy
+
+## Agents
+
+- [Skill](https://github.com/RyanJHamby/benchsane/blob/main/src/benchsane/skill/SKILL.md): procedure for sound benchmarking
+- [MCP server](https://github.com/RyanJHamby/benchsane/blob/main/server.json): stdio, six read-only tools (kb_search, kb_get, doctor, capture_env, compare, verify_evidence)
+- Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane` then `/plugin install benchsane@benchsane`
+
+## Optional
+
+- [Using it inside a company](https://github.com/RyanJHamby/benchsane/blob/main/docs/USING-AT-WORK.md)
+- [Existing tools](https://github.com/RyanJHamby/benchsane/blob/main/docs/EXISTING-TOOLS.md)
+- [Changelog](https://github.com/RyanJHamby/benchsane/blob/main/CHANGELOG.md)

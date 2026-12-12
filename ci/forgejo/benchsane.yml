@@ -1,0 +1,21 @@
+# benchsane on Forgejo or Gitea Actions (.forgejo/workflows/ or .gitea/workflows/).
+# Uses the CLI directly, so it doesn't depend on GitHub-only runner features.
+name: benchsane
+on: pull_request
+jobs:
+  bench:
+    runs-on: docker            # your runner label; the image needs your toolchain, git and python3 >= 3.10
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 -m pip install --quiet benchsane==0.2.0
+      - run: |
+          benchsane bench \
+            --tool go \
+            --run "go test -bench . -run '^$' > output.txt" \
+            --output output.txt \
+            --base "${{ github.event.pull_request.base.sha }}" --head HEAD \
+            --out benchsane-run --fail-on-regression
+      - if: always()
+        run: cat benchsane-run/summary.md || true
