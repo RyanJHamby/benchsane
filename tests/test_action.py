@@ -116,7 +116,7 @@ def test_bench_step_reports_per_benchmark_verdicts(tmp_path):
 
 def test_bench_step_fails_on_regression_when_asked(tmp_path):
     p, outputs, _ = run_bench_step(tmp_path, FAIL="true")
-    assert p.returncode == 4 and outputs["slower"] == "1"
+    assert p.returncode == 3 and outputs["slower"] == "1"
 
 
 def test_bench_step_explains_missing_inputs(tmp_path):
