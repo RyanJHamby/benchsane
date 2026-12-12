@@ -139,3 +139,9 @@ A test checks the reported threshold against an independent normal simulation: a
 ## 2026-12-12 (PR 67, macOS cell)
 
 `test_check`'s end-to-end test failed on macOS for the second time: at 150 vs 10 ms, the 95% upper bound came out at 0.59 against an assertion of < 0.5. The upper bound at 12 blocks is the third-largest pair ratio, so it takes just three slow head runs (interpreter startup on macOS runners swings by tens of ms) to cross it. That's a real property of a noisy host, not a bug in the interval. I widened the planted gap to 300 vs 10 ms in both this test and the Action test, keeping the assertion as it was.
+
+## 2026-12-12 (agent/launch-numbers)
+
+Launch numbers come from re-analysing run 48699042389, with no new hardware runs. Each calibration shard is a separate job, so a separate VM. That lets the data model what github-action-benchmark users actually do: compare the PR's number with a value stored from another job. The finding is stronger than I expected. Each job sizes its loop to ~100 ms, and on ubuntu-latest the iteration count needed varied 2.34x across ten jobs. So "the same runner" is not the same speed. With nothing changed, a 110% threshold against another job fired 32.6% of the time (arm: 23.3%). The 200% default caught 4.1% of real 10% slowdowns (arm: 0%). Paired, 10 runs: 1.5%/2.0% false alarms and 75.5%/81.0% detection; 30 runs: 100%.
+
+macOS couldn't be put on a per-iteration scale: measured startup was about the same size as the sized loop, so some per-iteration times came out negative. I dropped macOS from the threshold rows rather than invent a correction. The script and its full output are committed. The raw artifacts are not, because of their size, but the run id is public.
