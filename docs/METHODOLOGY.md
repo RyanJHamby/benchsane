@@ -74,6 +74,8 @@ A run below the minimum is labelled as unable to flag anything, rather than repo
 The full table is in [CHECK.md](CHECK.md). Verdicts against a claim are only issued on hosts that have passed
 calibration (section 6).
 
+The arithmetic is cross-checked against reference implementations in `tests/test_crosscheck_reference.py`: p-values against SciPy's exact `binomtest`, interval bounds and achieved levels against SciPy's binomial distribution, Holm against the sequential procedure as published, and interval coverage by simulation on a skewed distribution.
+
 ## 5. Reproducibility
 
 - Every output records the seed, the block order, the design and **every raw value**.

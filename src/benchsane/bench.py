@@ -40,7 +40,8 @@ def sign_p(logs: Sequence[float]) -> float:
     if n == 0:
         return 1.0
     k = min(pos, neg)
-    tail: float = sum(math.comb(n, i) for i in range(k + 1)) / 2.0 ** n
+    # Integer numerator and denominator: 2.0 ** n overflows a float above n = 1023 blocks.
+    tail: float = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
     return min(1.0, 2 * tail)
 
 
