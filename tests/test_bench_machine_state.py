@@ -88,3 +88,11 @@ def test_seconds_per_unit():
     assert bench._seconds("ns/iter") == 1e-9
     assert bench._seconds("µs") == 1e-6
     assert bench._seconds("ops/s") is None
+
+
+def test_bimodal_split():
+    from benchsane.stats import bimodal_split
+    assert bimodal_split([1.0, 1.01, 0.99, 1.0, 1.02, 1.5, 1.51, 1.49, 1.5, 1.52]) is not None
+    rng = random.Random(5)
+    assert bimodal_split([rng.gauss(1.0, 0.01) for _ in range(30)]) is None
+    assert bimodal_split([1.0] * 9 + [2.0]) is None  # one outlier isn't a mode

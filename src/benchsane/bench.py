@@ -32,7 +32,7 @@ from . import formats, suites
 from .capture import capture
 from .check import worktrees
 from .doctor import machine_state, state_changes
-from .stats import drift, sign_ci
+from .stats import bimodal_split, drift, sign_ci
 
 SCHEMA_BENCH = "benchsane.bench/v1"
 
@@ -178,6 +178,13 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         if sec and not r["bigger_is_better"] and st.median(r["base"]) * sec < 0.5e-9:
             notes.append(f"`{name}` reports under 0.5 ns per iteration, less than one CPU cycle: the compiler probably "
                          "removed the work. Use black_box / DoNotOptimize / blackhole. See cpu.timing.")
+        for side in ("base", "head"):
+            gap = bimodal_split(r[side])
+            if gap is not None:
+                notes.append(f"`{name}` is bimodal on the {side} side: its runs fall in two clusters {gap * 100:.0f}% apart "
+                             "(JIT tiers, GC, cache or core placement). The sign test stays valid but loses power, and the "
+                             "median can jump between modes; find what picks the mode before trusting small changes.")
+                break
         dr = drift(r["base"])
         if dr is not None and abs(dr) > max(0.05, 5 * min_effect):
             notes.append(f"`{name}` drifted {dr * 100:+.1f}% from the first half of the run to the second (base side). "
@@ -203,6 +210,7 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
                    "ci_method": "sign_test_exact", "correction": "holm", "max_minutes": max_minutes,
                    "min_blocks": floor, "order": "counterbalanced_pairs", "cpus": _pinned},
         "machine": {"before": state_before, "after": state_after}, "order_effects": order_fx,
+        "env": env,
         "host": {"os": (env.get("os") or {}).get("system"), "cpu": (env.get("cpu") or {}).get("model"), "grade": env.get("grade")},
         "elapsed_seconds": round(time.time() - started, 3),
         "counts": counts, "notes": notes, "benchmarks": results, "detectable": sizing, "order": order_log,
@@ -336,5 +344,6 @@ def render(r: dict[str, Any]) -> str:
               f"{'Order counterbalanced in pairs. ' if d.get('order') == 'counterbalanced_pairs' else ''}"
               f"{'Pinned to CPUs ' + ','.join(map(str, d['cpus'])) + '. ' if d.get('cpus') else ''}Host: {r['host'].get('cpu') or 'unknown CPU'}, "
               f"{r['host'].get('os') or ''}, grade {r['host'].get('grade')}.")
-    lines += ["", method, ""]
+    lines += ["", method + " A verdict of no-detectable-difference means any change lies inside the interval shown, "
+              "not that there is none; more runs narrow it.", ""]
     return "\n".join(lines)
