@@ -14,7 +14,7 @@ Please report privately through GitHub's "Report a vulnerability" (private secur
 ## Supply chain
 
 - No runtime dependencies: the core package uses only the Python standard library.
-- Releases are built once in CI from a signed tag. Each wheel and sdist carries a SLSA build provenance attestation and an attested CycloneDX SBOM. Files go to PyPI by Trusted Publishing, so no long-lived upload token exists. Each upload also carries PEP 740 attestations.
+- From 0.1.0, releases are built once in CI from a signed tag. Each wheel and sdist carries a SLSA build provenance attestation and an attested CycloneDX SBOM. Files go to PyPI by Trusted Publishing, so no long-lived upload token exists. Each upload also carries PEP 740 attestations.
 - The workflow's third-party actions are pinned to full commit SHAs.
 
 Verify a downloaded file came from this repository's release workflow:
