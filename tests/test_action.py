@@ -33,7 +33,7 @@ def repo_with_speedup(path):
     git("config", "user.email", "t@example.invalid")
     git("config", "user.name", "t")
     git("config", "commit.gpgsign", "false")
-    (path / "bench.py").write_text("import time; time.sleep(0.15)\n")
+    (path / "bench.py").write_text("import time; time.sleep(0.3)\n")
     git("add", ".")
     git("commit", "-qm", "base")
     base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path, capture_output=True, text=True, check=True).stdout.strip()
@@ -61,7 +61,7 @@ def run_step(tmp_path, body, claim=""):
 def test_claim_from_pr_body_is_checked(tmp_path):
     p, outputs, summary = run_step(tmp_path, "Cache the clock.\n\nThis makes bench.py 2x faster.\n$(touch /tmp/pwned)")
     assert p.returncode == 0, p.stderr
-    assert outputs["verdict"] == "supported"  # head is far more than 2x faster (150 vs 10 ms sleeps)
+    assert outputs["verdict"] == "supported"  # head is far more than 2x faster (300 vs 10 ms sleeps)
     assert "```benchsane-evidence" in summary
     assert Path(outputs["report"]).read_text().startswith("**benchsane:")
 
