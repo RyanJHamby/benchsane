@@ -11,10 +11,13 @@ Every benchsane output uses the same vocabulary, so scripts, agents and people r
 | `compare --json` | `benchsane.comparison/v1` | Comparison of two existing result files |
 | `doctor --json` | `benchsane.doctor/v1` | Host findings and grade |
 | `calibration.json` from `calibrate` | `benchsane.calibration/v1` | False-positive rate and detection power on this host, with raw paired samples |
+| `plan --json` | `benchsane.plan/v1` | Blocks needed to detect a given effect, simulated from measured noise |
+| `check --json` | `benchsane.check/v1` | A speed claim's verdict on two git refs, with its evidence block |
+| `bench.json` from `bench` | `benchsane.bench/v1` | Per-benchmark verdicts for a suite run on base and PR, with every raw value |
 | `export --to evidence` | `benchsane.evidence/v0` (draft) | A claim's numbers, method and rerun command, for a PR body. See [EVIDENCE.md](EVIDENCE.md) |
 | `report.md` | None (for people) | Result, claim, method, host, warnings, data |
 
-Print a schema with `benchsane schema result` (also `comparison`, `doctor`, `env`, `calibration`, `evidence`). They're JSON Schema draft 2020-12 files, and the test suite validates real output against them.
+Print a schema with `benchsane schema result` (also `comparison`, `doctor`, `env`, `calibration`, `evidence`, `plan`, `check`, `bench`). They're JSON Schema draft 2020-12 files, and the test suite validates real output against them.
 
 **Versioning.** Within `v1`, fields may be added but won't be renamed or removed, and meanings won't change. Breaking changes get `v2`. Ignore fields you don't recognize. Until the 1.0 release, a `v1` schema may still change, and any change will be listed in the release notes.
 
@@ -84,6 +87,9 @@ benchsane export samples.json --to claim               # Just the sentence
 | 0 | Success |
 | 1 | `doctor` graded the host `smoke` (or any warning with `--strict`), or a command run by `ab` failed |
 | 2 | Bad input or usage |
-| 3 | `compare --fail-on-regression` found the candidate slower |
+| 3 | `compare --fail-on-regression` or `bench --fail-on-regression` found something slower |
+| 4 | `check --fail`: the verdict is against the claim; `evidence verify`: no block found |
+
+The meaning of each code is part of the stable interface (see [STABILITY.md](STABILITY.md)). A new failure condition gets a new code rather than reusing one.
 
 Formats not included yet: JUnit, OpenMetrics and OTLP. They're worth adding only when someone needs them. SARIF doesn't suit `doctor`, because its findings describe a machine rather than a location in code.

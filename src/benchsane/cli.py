@@ -270,7 +270,7 @@ def cmd_bench(args):
     if not r["benchmarks"]:
         print("No benchmark appeared in every run; nothing to compare.", file=sys.stderr)
         return 1
-    return 4 if args.fail_on_regression and r["counts"]["slower"] else 0
+    return 3 if args.fail_on_regression and r["counts"]["slower"] else 0
 
 
 def cmd_claims(args):
@@ -456,7 +456,7 @@ def parser():
     bn.add_argument("--min-effect", type=float, default=0.01, help="changes smaller than this fraction count as no real change")
     bn.add_argument("--seed", type=int)
     bn.add_argument("--out", help="directory for bench.json and summary.md")
-    bn.add_argument("--fail-on-regression", action="store_true", help="exit 4 if any benchmark is slower")
+    bn.add_argument("--fail-on-regression", action="store_true", help="exit 3 if any benchmark is slower (same as compare)")
     bn.add_argument("--json", action="store_true")
     bn.set_defaults(fn=cmd_bench)
 

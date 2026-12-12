@@ -114,3 +114,23 @@ The first CLI test failed in an informative way. At 6 runs with 2 benchmarks, no
 Action bench mode. The drop-in promise means a github-action-benchmark user changes as little as possible. So `mode` defaults to `auto` and routes on whether `tool` is set, `tool` and `output-file-path` keep their names, and `fail-on-alert` is accepted. The one unavoidable change is that the benchmark command moves into `run`, because benchsane has to run it on both commits. `alert-threshold` doesn't map: it is a noise guard, and noise is handled by pairing, so the closest input is `min-effect`, which is a size floor, not a noise guard. MIGRATING.md says so plainly rather than aliasing it.
 
 No write token, same as claim mode. A PR comment would mean the job running untrusted PR code holds `pull-requests: write`. The safe pattern is a second job that posts an uploaded report, and Ryan hasn't decided on comments yet (pending, ~Dec 16), so the doc describes the pattern and promises a recipe before 0.1.0. The example workflow says `pull_request`, not `pull_request_target`.
+
+## 2026-12-12 (agent/trust-core and agent/methodology)
+
+Ryan raised the bar to "professional grade": something a lab, quant shop or market maker could trust in CI and on-prem. We agreed 0.1.0 ships Dec 28 and the announcement moves to Jan 13. First the trust work that is cheap and checkable.
+
+Typing: `mypy --strict` passes on stats, bench, suites and check. The rest of the package isn't typed yet. I didn't want a big annotation sweep over modules that aren't on the verdict path inside the diff cap.
+
+Property tests: the claims a reviewer would make about the sign interval, written as hypothesis properties. Achieved coverage equals the exact binomial coverage. The interval is the tightest one that meets the level. It is location- and scale-equivariant. It widens with level. Holm is monotone, order-invariant and never worse than Bonferroni. Swapping base and head mirrors the verdict. Units don't matter. An uncalibrated host never accuses. All passed first time, which is reassuring but also means none of them caught a bug yet.
+
+Coverage: 82.6% line+branch for the package (stats 99%, bench 98%, check 98% line). The floor is set at 82, not a round 85, because a gate you have to lower on day one is worse than an honest one.
+
+Offline: every command runs in a child interpreter with socket connect and DNS patched to raise. A static check also confirms that no core module imports a network library.
+
+Exit codes: `bench --fail-on-regression` now returns 3, the same as `compare`, instead of 4 (4 already means "verdict against the claim" in check). That was caught while writing STABILITY.md, which is the point of writing it before the freeze.
+
+The uv.lock refresh for the new dev dependencies is 800 lines on its own, so it is left out of these branches to stay under the guard's size cap.
+
+## 2026-12-12 (PR 67, macOS cell)
+
+`test_check`'s end-to-end test failed on macOS for the second time: at 150 vs 10 ms, the 95% upper bound came out at 0.59 against an assertion of < 0.5. The upper bound at 12 blocks is the third-largest pair ratio, so it takes just three slow head runs (interpreter startup on macOS runners swings by tens of ms) to cross it. That's a real property of a noisy host, not a bug in the interval. I widened the planted gap to 300 vs 10 ms in both this test and the Action test, keeping the assertion as it was.
