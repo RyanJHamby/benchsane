@@ -36,11 +36,11 @@ VERDICT_TEXT = {
 }
 
 
-def now():
+def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def tool():
+def tool() -> str:
     return f"benchsane {__version__}"
 
 

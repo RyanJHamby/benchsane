@@ -12,15 +12,19 @@ from __future__ import annotations
 import json
 import re
 import statistics as st
+from collections.abc import Callable
+from typing import Any
+
+Bench = dict[str, Any]
 
 TOOLS = ("cargo", "go", "benchmarkjs", "pytest", "googlecpp", "catch2", "customSmallerIsBetter", "customBiggerIsBetter")
 
 
-def _num(s):
+def _num(s: str) -> float:
     return float(s.replace(",", ""))
 
 
-def _cargo(text):
+def _cargo(text: str) -> list[Bench]:
     # test bench_fib_10 ... bench:         135 ns/iter (+/- 24)
     rx = re.compile(r"^test (.+?)\s+\.\.\. bench:\s+([0-9,.]+) (\w+/\w+) \(\+/- ([0-9,.]+)\)\s*$")
     out = []
@@ -31,7 +35,7 @@ def _cargo(text):
     return out
 
 
-def _go(text):
+def _go(text: str) -> list[Bench]:
     # BenchmarkFib10-8   5000000   325 ns/op   [more value/unit pairs]
     rx = re.compile(r"^(Benchmark\S*?)(?:-(\d+))?\s+(\d+)\s+(.+)$")
     out, pkg, pkgs = [], "", set()
@@ -58,7 +62,7 @@ def _go(text):
     return out
 
 
-def _benchmarkjs(text):
+def _benchmarkjs(text: str) -> list[Bench]:
     # fib(20) x 11,465 ops/sec ±1.12% (91 runs sampled)
     rx = re.compile(r"^ x ([0-9,.]+)\s+(\S+)\s+(?:±|\+-)[^%]+% \((\d+) runs sampled\)\s*$")
     out = []
@@ -72,7 +76,7 @@ def _benchmarkjs(text):
     return out
 
 
-def _pytest(text):
+def _pytest(text: str) -> list[Bench]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as e:
@@ -80,7 +84,7 @@ def _pytest(text):
     return [{"name": b["fullname"], "value": b["stats"]["median"], "unit": "s", "bigger_is_better": False} for b in data["benchmarks"]]
 
 
-def _googlecpp(text):
+def _googlecpp(text: str) -> list[Bench]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as e:
@@ -96,7 +100,7 @@ def _googlecpp(text):
 _CATCH_UNIT = r"(ns|us|µs|ms|s)"
 
 
-def _catch2(text):
+def _catch2(text: str) -> list[Bench]:
     # benchmark name   samples   iterations   est run time
     #                  mean      low mean     high mean
     #                  std dev   low std dev  high std dev
@@ -125,8 +129,8 @@ def _catch2(text):
     return out
 
 
-def _custom(bigger):
-    def parse(text):
+def _custom(bigger: bool) -> Callable[[str], list[Bench]]:
+    def parse(text: str) -> list[Bench]:
         try:
             rows = json.loads(text)
         except json.JSONDecodeError as e:
@@ -139,7 +143,7 @@ _PARSERS = {"cargo": _cargo, "go": _go, "benchmarkjs": _benchmarkjs, "pytest": _
             "catch2": _catch2, "customSmallerIsBetter": _custom(False), "customBiggerIsBetter": _custom(True)}
 
 
-def parse(tool, text):
+def parse(tool: str, text: str) -> list[Bench]:
     """Benchmarks in `text` as written by `tool`. Raises ValueError for an unknown tool or output with no benchmarks."""
     if tool not in _PARSERS:
         raise ValueError(f"unknown tool {tool!r}; one of {', '.join(TOOLS)}")
@@ -147,7 +151,7 @@ def parse(tool, text):
     if not found:
         raise ValueError(f"no {tool} benchmark results found in the output")
     # A name printed more than once (go test -count=N, Google Benchmark repetitions) becomes its median.
-    merged = {}
+    merged: dict[str, list[Bench]] = {}
     for b in found:
         merged.setdefault(b["name"], []).append(b)
     return [dict(rows[0], value=st.median(r["value"] for r in rows), repeats=len(rows)) for rows in merged.values()]

@@ -23,6 +23,8 @@ import platform
 import shlex
 import subprocess
 import tempfile
+from collections.abc import Callable, Iterator
+from typing import Any
 
 from . import evidence as evidence_mod
 from . import formats
@@ -34,16 +36,17 @@ ACCUSING = ("smaller-than-claimed", "not-supported", "contradicted")
 SUPPORT_LEVEL, ACCUSE_LEVEL = 0.95, 0.99
 
 
-def _git(args, cwd=None):
+def _git(args: list[str], cwd: str | None = None) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def judge(direction, claimed_ratio, ci95, ci99, mde=None, calibrated=True):
+def judge(direction: str, claimed_ratio: float | None, ci95: dict[str, Any], ci99: dict[str, Any], mde: float | None = None,
+          calibrated: bool = True) -> tuple[str, str]:
     """The claim verdict and a one-line reason. Ratios are new/old time; direction is "faster" or "slower"."""
     flip = direction == "slower"
 
     # Work in "faster" terms: for a slower claim, invert every ratio so smaller still means the claim holds.
-    def f(x):
+    def f(x: float) -> float:
         return 1 / x if flip else x
 
     _lo95, hi95 = sorted((f(ci95["lo"]), f(ci95["hi"])))
@@ -66,7 +69,7 @@ def judge(direction, claimed_ratio, ci95, ci99, mde=None, calibrated=True):
     return v, why
 
 
-def host_calibrated(calibration=None):
+def host_calibrated(calibration: dict[str, Any] | None = None) -> bool:
     """Linux runners passed the false-alarm gate in the Dec 2026 calibration; others need their own file."""
     if calibration is not None:
         aa = calibration["results"]["by_n"][str(calibration["results"]["runs"])]["aa"]
@@ -75,23 +78,24 @@ def host_calibrated(calibration=None):
     return platform.system() == "Linux"
 
 
-def mde_from(calibration):
+def mde_from(calibration: dict[str, Any] | None) -> float | None:
     if not calibration:
         return None
     r = calibration["results"]
-    return r["by_n"][str(r["runs"])]["mde_80"].get(str(SUPPORT_LEVEL))
+    mde = r["by_n"][str(r["runs"])]["mde_80"].get(str(SUPPORT_LEVEL))
+    return None if mde is None else float(mde)
 
 
-def _claim_arg(claim):
+def _claim_arg(claim: dict[str, Any]) -> str:
     """An explicit --claim that reproduces this claim's direction and size."""
     r = claim.get("ratio")
     if r is None:
-        return claim["direction"]
+        return str(claim["direction"])
     return f"{1 / r:.6g}x faster" if claim["direction"] == "faster" else f"{r:.6g}x slower"
 
 
 @contextlib.contextmanager
-def worktrees(refs, setup=None, repo="."):
+def worktrees(refs: dict[str, str], setup: str | None = None, repo: str = ".") -> Iterator[tuple[str, dict[str, str], dict[str, str]]]:
     """Check out each {name: ref} as a detached worktree in a temp dir; yields (repo_root, shas, dirs). Removed after."""
     root = _git(["rev-parse", "--show-toplevel"], cwd=repo)
     shas = {name: _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=root) for name, ref in refs.items()}
@@ -109,7 +113,9 @@ def worktrees(refs, setup=None, repo="."):
                 subprocess.run(["git", "worktree", "remove", "--force", d], cwd=root, capture_output=True, check=False)
 
 
-def run_check(cmd, base, head, claim, runs=30, warmup=2, setup=None, seed=None, calibration=None, repo=".", out=None, progress=None):
+def run_check(cmd: str, base: str, head: str, claim: dict[str, Any], runs: int = 30, warmup: int = 2, setup: str | None = None,
+              seed: int | None = None, calibration: dict[str, Any] | None = None, repo: str = ".", out: str | None = None,
+              progress: Callable[[int, int], None] | None = None) -> dict[str, Any]:
     """claim is a classify()/parse_claim() dict with direction and ratio (ratio may be None)."""
     with worktrees({"base": base, "head": head}, setup, repo) as (_root, shas, dirs):
         result, env = run_ab(cmd, cmd, runs=runs, warmup=warmup, seed=seed, out=out, progress=progress,
@@ -137,11 +143,11 @@ def run_check(cmd, base, head, claim, runs=30, warmup=2, setup=None, seed=None, 
     }
 
 
-def _pct(r):
+def _pct(r: float) -> str:
     return f"{(r - 1) * 100:+.1f}%"
 
 
-def render(c):
+def render(c: dict[str, Any]) -> str:
     m, cl = c["measured"], c["claim"]
     claimed = "" if cl["ratio"] is None else f" (claimed time change {_pct(cl['ratio'])})"
     measured = (f"- Measured: time change {_pct(m['ratio'])}, 95% CI {_pct(m['ci95'][0])} to {_pct(m['ci95'][1])}, "

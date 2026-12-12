@@ -8,6 +8,7 @@ import hashlib
 import os
 import platform
 import re
+from typing import Any
 
 from . import formats
 from .doctor import grade, read, run, run_checks
@@ -109,7 +110,7 @@ def _env_value(name, value, include_flag_values):
     return value
 
 
-def capture(include_flag_values=False):
+def capture(include_flag_values: bool = False) -> dict[str, Any]:
     checks = run_checks()
     env = {k: _env_value(k, os.environ[k], include_flag_values) for k in ENV_ALLOW if k in os.environ}
     return {

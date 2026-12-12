@@ -132,3 +132,17 @@ def test_cli_bench(repo, tmp_path, capsys, monkeypatch):
     assert cli.main(few) == 0 and "too few to flag anything" in capsys.readouterr().out
     assert cli.main(["bench", "--tool", "go", "--run", "true", "--output", "missing.txt", "--base", "base", "--runs", "6"]) == 1
     assert cli.main(["schema", "bench"]) == 0
+
+
+def test_rescore_reproduces_the_record_bit_for_bit(repo):
+    r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=8, seed=5, repo=str(repo))
+    again = json.loads(json.dumps(r))  # as a reader would load it from bench.json
+    assert json.dumps(bench.rescore(again)) == json.dumps(r["benchmarks"])
+    assert bench.render(again) == bench.render(r)
+
+
+def test_same_seed_same_schedule(repo):
+    one = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=8, seed=9, repo=str(repo))
+    two = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=8, seed=9, repo=str(repo))
+    assert one["order"] == two["order"]
+    assert json.dumps(one["benchmarks"]) == json.dumps(two["benchmarks"])  # deterministic data in, identical verdicts out
