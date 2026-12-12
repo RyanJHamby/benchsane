@@ -86,7 +86,37 @@ def _floats(text):
     return tuple(float(x) for x in text.split(",") if x.strip())
 
 
+def _calibrate_suite(args):
+    """calibrate --tool: run the user's own suite A/A and report what it can detect on this runner."""
+    if not args.suite_run or not args.output:
+        print("calibrate --tool also needs --run (the suite command) and --output (the file it writes).", file=sys.stderr)
+        return 2
+
+    def progress(i, n):
+        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+
+    try:
+        r = bench_mod.run_bench(args.tool, args.suite_run, args.output, args.base, runs=args.runs, setup=args.setup,
+                                warmup=args.warmup, aa=True, seed=args.seed, progress=progress)
+    except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
+        print(f"\nAborted: {e}", file=sys.stderr)
+        return 1
+    print(file=sys.stderr)
+    md = bench_mod.render(r)
+    if args.out:
+        os.makedirs(args.out, exist_ok=True)
+        with open(os.path.join(args.out, "bench.json"), "w", encoding="utf-8") as f:
+            json.dump(r, f, indent=1)
+        with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as f:
+            f.write(md)
+    print(json.dumps(r, indent=1) if args.json else md)
+    return 0 if r["benchmarks"] else 1
+
+
 def cmd_calibrate(args):
+    if args.tool:
+        return _calibrate_suite(args)
+    args.runs = 30 if args.runs is None else args.runs
     levels = _floats(args.levels)
     n_values = tuple(int(x) for x in _floats(args.n_values))
     if any(not 0 < lv < 1 for lv in levels):
@@ -410,7 +440,7 @@ def parser():
     cal = sub.add_parser("calibrate", help="measure this host's false-positive rate and detection power with A/A and planted slowdowns")
     cal.add_argument("--out", help="directory for calibration.json, env.json and report.md")
     cal.add_argument("--trials", type=int, default=50, help="trials per kind (A/A and each planted effect)")
-    cal.add_argument("--runs", type=int, default=30, help="randomized blocks per trial")
+    cal.add_argument("--runs", type=int, help="randomized blocks per trial (default 30; with --tool, runs of the suite, default by suite size)")
     cal.add_argument("--warmup", type=int, default=2)
     cal.add_argument("--effects", default="0.01,0.02,0.05,0.1", help="planted slowdowns as fractions")
     cal.add_argument("--target-ms", type=float, default=100, help="approximate workload duration")
@@ -420,6 +450,11 @@ def parser():
     cal.add_argument("--ci-method", choices=["bootstrap", "sign"],
                      help="interval for the median paired ratio (default bootstrap, or the saved method with --rescore)")
     cal.add_argument("--seed", type=int)
+    cal.add_argument("--tool", choices=suites.TOOLS, help="calibrate your own suite instead: its output format (github-action-benchmark names)")
+    cal.add_argument("--run", dest="suite_run", metavar="CMD", help="with --tool: the command that runs the suite and writes --output")
+    cal.add_argument("--output", help="with --tool: the file the suite writes, relative to the repo root")
+    cal.add_argument("--base", default="HEAD", help="with --tool: the ref to run against itself (default HEAD)")
+    cal.add_argument("--setup", help="with --tool: command run once in the checkout before measuring")
     cal.add_argument("--rescore", metavar="FILE", nargs="+", help="re-score saved calibration.json files (pooled) instead of running")
     cal.add_argument("--json", action="store_true")
     cal.set_defaults(fn=cmd_calibrate)

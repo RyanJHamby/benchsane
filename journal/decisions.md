@@ -130,3 +130,9 @@ Offline: every command runs in a child interpreter with socket connect and DNS p
 Exit codes: `bench --fail-on-regression` now returns 3, the same as `compare`, instead of 4 (4 already means "verdict against the claim" in check). That was caught while writing STABILITY.md, which is the point of writing it before the freeze.
 
 The uv.lock refresh for the new dev dependencies is 800 lines on its own, so it is left out of these branches to stay under the guard's size cap.
+
+## 2026-12-12 (agent/suite-calibrate)
+
+"Calibrate your own runner" for suites: `calibrate --tool ...` is `bench --aa` plus a per-benchmark detectable change. The A/A pairs, centred, are the noise model. Each simulated comparison resamples the planned number of blocks, adds an effect, and counts a detection when the sign test passes Holm's first step (p·m < alpha). That is exactly the bar when one benchmark in the suite changed. The same draws are reused across effects, so power is monotone in the effect and bisection works.
+
+A test checks the reported threshold against an independent normal simulation: about 80% detection is expected, and the band allowed is 65–95%. Resampling 40 pairs isn't the true distribution, and with 10–15 A/A pairs it will be rougher still, which the summary says. This is an estimate to guide people, not a calibration in the sense of the Dec 11 runs, which counted false alarms over 1,000 trials.

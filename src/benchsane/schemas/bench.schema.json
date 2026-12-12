@@ -64,6 +64,20 @@
    }
   },
   "notes": {"type": "array", "items": {"type": "string"}},
+  "detectable": {
+   "description": "A/A runs only: per benchmark, the smallest change a run of `blocks` would flag with probability `power`",
+   "type": ["object", "null"],
+   "required": ["blocks", "power", "alpha", "benchmarks", "median", "undetectable", "noise_pairs"],
+   "properties": {
+    "blocks": {"type": "integer", "minimum": 1},
+    "power": {"type": "number"},
+    "alpha": {"type": "number"},
+    "benchmarks": {"type": "object", "additionalProperties": {"type": ["number", "null"], "minimum": 0}},
+    "median": {"type": ["number", "null"]},
+    "undetectable": {"type": "integer", "minimum": 0},
+    "noise_pairs": {"type": "integer", "minimum": 0}
+   }
+  },
   "order": {"type": "array"},
   "raw": {"type": "object"}
  }

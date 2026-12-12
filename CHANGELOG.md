@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- `benchsane calibrate --tool go --run CMD --output FILE` (and `bench --aa`, Action `aa: "true"`): runs your own suite against itself, then reports any false alarms and, per benchmark, the smallest change a normal run would catch 80% of the time on this runner. This is the `detectable` field in `bench.json`.
 - `docs/METHODOLOGY.md`: the design, interval, test, correction, verdicts, reproducibility, calibration results and known limits, with references. `docs/STABILITY.md`: what is covered by semver, the JSON schema rules, the determinism guarantee and the supported environments.
 - `bench.rescore(record)` recomputes verdicts from a saved `bench.json`. The test suite checks it reproduces the record byte for byte.
 - Strict type checking (`mypy`, config in pyproject) on the verdict code, property tests (`hypothesis`) for the statistics, a test that runs every command with the network disabled, and a coverage floor.

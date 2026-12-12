@@ -146,3 +146,54 @@ def test_same_seed_same_schedule(repo):
     two = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=8, seed=9, repo=str(repo))
     assert one["order"] == two["order"]
     assert json.dumps(one["benchmarks"]) == json.dumps(two["benchmarks"])  # deterministic data in, identical verdicts out
+
+
+def _aa(sigma, n, seed=0, m=1):
+    import random
+    rng = random.Random(seed)
+    return {f"b{i}": {"bigger_is_better": False, "base": [100 * math.exp(rng.gauss(0, sigma)) for _ in range(n)],
+                      "head": [100 * math.exp(rng.gauss(0, sigma)) for _ in range(n)]} for i in range(m)}
+
+
+def test_detectable_tracks_noise_blocks_and_suite_size():
+    quiet = bench.detectable(_aa(0.01, 30), 15)["b0"]
+    loud = bench.detectable(_aa(0.05, 30), 15)["b0"]
+    assert quiet is not None and loud is not None and quiet < loud
+    assert bench.detectable(_aa(0.02, 30), 25)["b0"] < bench.detectable(_aa(0.02, 30), 10)["b0"]
+    assert bench.detectable(_aa(0.02, 30), 5)["b0"] is None  # under min_blocks(1): nothing can pass
+    one = bench.detectable(_aa(0.02, 30, m=1), 15)["b0"]
+    many = bench.detectable(_aa(0.02, 30, m=40), 15)["b0"]  # same noise for b0 (seeded), stricter bar
+    assert many > one
+
+
+def test_detectable_matches_simulated_power():
+    """At the reported threshold, an independent simulation should detect about 80% of the time."""
+    import random
+    raw = _aa(0.03, 40)
+    mde = bench.detectable(raw, 15, sims=2000)["b0"]
+    rng = random.Random(99)
+    hits = 0
+    for _ in range(2000):
+        logs = [math.log1p(mde) + rng.gauss(0, 0.03 * math.sqrt(2)) for _ in range(15)]
+        hits += bench.sign_p(logs) < 0.05
+    assert 0.65 < hits / 2000 < 0.95  # bootstrap from 40 pairs vs the true normal: close, not exact
+
+
+def test_aa_record_reports_what_this_runner_can_detect(repo):
+    r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", seed=2, aa=True, repo=str(repo))
+    z = r["detectable"]
+    assert z["blocks"] == 11 and set(z["benchmarks"]) == {"BenchmarkA", "BenchmarkB"}
+    assert all(v is not None and v < 0.01 for v in z["benchmarks"].values())  # this fake suite has no noise
+    assert "Detectable on this runner" in bench.render(r)
+    schema = json.loads((resources.files("benchsane") / "schemas" / "bench.schema.json").read_text())
+    jsonschema.validate(r, schema, format_checker=jsonschema.FormatChecker())
+
+
+def test_cli_calibrate_on_own_suite(repo, tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(repo)
+    rc = cli.main(["calibrate", "--tool", "go", "--run", f"{sys.executable} bench.py", "--output", "out.txt", "--runs", "8",
+                   "--seed", "1", "--out", str(tmp_path / "cal")])
+    out = capsys.readouterr().out
+    assert rc == 0 and "Detectable on this runner" in out and "base against itself" in out
+    assert json.loads((tmp_path / "cal" / "bench.json").read_text())["mode"] == "aa"
+    assert cli.main(["calibrate", "--tool", "go"]) == 2
