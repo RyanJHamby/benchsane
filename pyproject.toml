@@ -46,9 +46,12 @@ path = "src/benchsane/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/benchsane"]
+# Core metadata 2.4: hatchling 1.33 writes 2.5 by default, which twine 6 (pinned in the release workflow) rejects.
+core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/tests", "/docs", "/examples", "/action.yml", "/README.md", "/LICENSE", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md"]
+core-metadata-version = "2.4"
 
 # Strict typing on the code that decides verdicts. The rest of the package is being brought up to it.
 [tool.mypy]
