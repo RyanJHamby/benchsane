@@ -13,6 +13,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `bench` also records VM steal time, container CPU-quota throttling, major page faults, swap-ins and the kernel clock source before and after, and says in the verdict when any of them interfered. It notes benchmarks reporting under 0.5 ns per iteration (work optimized away).
 - `bench` notes bimodal benchmarks (two clear clusters of runs, a conservative gap test: 0.02–0.5% false positives on unimodal simulated data) and stores the full environment capture in `env`. The summary explains that no-detectable-difference bounds the change by the interval.
 - `doctor` checks that the TSC is invariant (`constant_tsc`, `nonstop_tsc`) and measures timer resolution and the cost of one timer read.
+- `doctor` detects ARM big.LITTLE cores (by `cpu_capacity`) and Apple Silicon performance and efficiency cores, and reports a macOS CPU speed limit. `bench` records AMD GPU temperature, clocks and power with `rocm-smi`.
 - `bench --cpus 2-5` pins the suite to CPUs (Linux). `doctor` flags hybrid P/E-core CPUs and prints the performance cores to pin to.
 
 ### Fixed

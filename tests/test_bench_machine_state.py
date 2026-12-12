@@ -96,3 +96,13 @@ def test_bimodal_split():
     rng = random.Random(5)
     assert bimodal_split([rng.gauss(1.0, 0.01) for _ in range(30)]) is None
     assert bimodal_split([1.0] * 9 + [2.0]) is None  # one outlier isn't a mode
+
+
+def test_arm_big_little_detection(monkeypatch):
+    caps = {"/sys/devices/system/cpu/cpu0/cpu_capacity": "446", "/sys/devices/system/cpu/cpu1/cpu_capacity": "446",
+            "/sys/devices/system/cpu/cpu4/cpu_capacity": "1024", "/sys/devices/system/cpu/cpu5/cpu_capacity": "1024"}
+    monkeypatch.setattr(doctor, "hybrid_cores", lambda: None)
+    monkeypatch.setattr(doctor.glob, "glob", lambda pat: list(caps) if pat.endswith("cpu_capacity") else [])
+    monkeypatch.setattr(doctor, "read", lambda path, default=None: caps.get(path, default))
+    c = doctor._hybrid()
+    assert c.level == doctor.WARN and "4,5" in c.fix

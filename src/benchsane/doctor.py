@@ -246,6 +246,17 @@ def hybrid_cores():
 
 def _hybrid():
     h = hybrid_cores()
+    caps = {}
+    for f in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpu_capacity"):
+        v = read(f)
+        if v and v.isdigit():
+            caps[int(f.split("/")[-2][3:])] = int(v)
+    if not h and len(set(caps.values())) > 1:
+        top = max(caps.values())
+        big = sorted(c for c, v in caps.items() if v == top)
+        spec = ",".join(map(str, big))
+        return Check("cpu.hetero", WARN, f"Heterogeneous ARM cores (big.LITTLE): capacities {sorted(set(caps.values()))}. "
+                     f"The biggest cores are {spec}.", f"benchsane bench --cpus {spec} ...  # or: taskset -c {spec} <command>", "cpu.hetero")
     if not h:
         return Check("cpu.hetero", OK, "No hybrid (P/E) core split exposed.", card="cpu.hetero")
     p, _ = h
@@ -304,6 +315,16 @@ def machine_state() -> dict[str, Any]:
                     gpus.append({"sm_mhz": f[0], "mem_mhz": f[1], "temp_c": f[2], "power_w": f[3], "pstate": f[4], "throttle": f[5]})
             state["gpus"] = gpus or None
             break
+    if state["gpus"] is None:
+        q = run(["rocm-smi", "--showtemp", "--showclocks", "--showpower", "--json"], timeout=10)
+        if q:
+            try:
+                import json
+                data = json.loads(q)
+                state["gpus"] = [{"rocm": {k: v for k, v in card.items() if any(t in k.lower() for t in ("temp", "sclk", "mclk", "power"))}}
+                                 for name, card in sorted(data.items()) if name.startswith("card")] or None
+            except (ValueError, AttributeError):
+                pass
     return state
 
 
@@ -451,6 +472,15 @@ def _darwin_checks():
         out.append(Check("macos.power", FAIL, "Low Power Mode is on.", "Turn it off.", "macos.lowpower"))
     else:
         out.append(Check("macos.power", OK, "On AC power, Low Power Mode off.", card="macos.lowpower"))
+    p_cores, e_cores = run(["sysctl", "-n", "hw.perflevel0.physicalcpu"]), run(["sysctl", "-n", "hw.perflevel1.physicalcpu"])
+    if p_cores and e_cores and e_cores.strip() != "0":
+        out.append(Check("cpu.hetero", WARN, f"Apple Silicon: {p_cores.strip()} performance and {e_cores.strip()} efficiency cores. "
+                         "macOS can't pin, so a run may land on either; compare only paired runs (bench, ab), never single numbers.",
+                         card="cpu.hetero"))
+    therm = run(["pmset", "-g", "therm"]) or ""
+    limit = next((line.split("=")[-1].strip() for line in therm.splitlines() if "CPU_Speed_Limit" in line), "")
+    if limit.isdigit() and int(limit) < 100:
+        out.append(Check("macos.thermal", WARN, f"macOS limits the CPU to {limit}% of its speed (thermal or power).", card="linux.thermal"))
     return out
 
 
