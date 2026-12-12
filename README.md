@@ -61,6 +61,9 @@ benchsane calibrate --out bench/cal/2026-11-03 --trials 50
 # Use the results elsewhere
 benchsane export bench/runs/2026-11-03-new/samples.json --to csv        # Also: bmf, github-benchmark, claim, evidence
 
+# Check a speed claim against two git refs (see docs/CHECK.md)
+benchsane check --base origin/main --cmd './bench_new' --claim "2x faster"
+
 # Check a speed claim's evidence block in a PR body (see docs/EVIDENCE.md)
 benchsane evidence verify pr-body.md --samples bench/runs/2026-11-03-new/samples.json
 ```
