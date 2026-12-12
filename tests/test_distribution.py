@@ -1,0 +1,43 @@
+"""Every place that pins the released version must match the package version, so a release bump
+can't leave the MCP Registry entry, the Claude Code plugin, the GitLab component or the docs behind."""
+
+import json
+import re
+from pathlib import Path
+
+import benchsane
+
+ROOT = Path(__file__).resolve().parent.parent
+V = benchsane.__version__
+
+
+def test_server_json_version() -> None:
+    s = json.loads((ROOT / "server.json").read_text())
+    assert s["version"] == V
+    assert all(p["version"] == V for p in s["packages"])
+
+
+def test_readme_names_the_registry_entry() -> None:
+    s = json.loads((ROOT / "server.json").read_text())
+    assert f"<!-- mcp-name: {s['name']} -->" in (ROOT / "README.md").read_text()
+
+
+def test_claude_plugin() -> None:
+    plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
+    market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
+    assert plugin["version"] == V
+    assert plugin["mcpServers"]["benchsane"]["args"][3] == f"benchsane[mcp]=={V}"
+    assert [p["name"] for p in market["plugins"]] == [plugin["name"]]
+    for skill_dir in plugin["skills"]:
+        assert (ROOT / skill_dir / "SKILL.md").is_file()
+    assert (ROOT / plugin["icon"]).is_file()
+
+
+def test_pinned_versions_in_docs_and_ci_templates() -> None:
+    files = ["README.md", "docs/CI.md", "ci/gitlab/README.md", "ci/gitlab/templates/benchsane.yml",
+             "ci/jenkins/Jenkinsfile", "ci/forgejo/benchsane.yml"]
+    pin = re.compile(r"benchsane(?:\[mcp\])?(?:==|@)(\d+\.\d+\.\d+)|benchsane/benchsane@(\d+\.\d+\.\d+)")
+    for f in files:
+        found = {a or b for a, b in pin.findall((ROOT / f).read_text())}
+        assert found, f"{f} pins no version"
+        assert found == {V}, f"{f} pins {found}, package is {V}"

@@ -1,0 +1,41 @@
+{
+  "name": "benchsane",
+  "displayName": "benchsane",
+  "version": "0.2.0",
+  "description": "Sound benchmarking for coding agents: a Skill that keeps your agent from quoting unmeasured speedups, plus a read-only MCP server (machine fitness check, env capture, paired A/B compare, evidence verification, 110+ knowledge cards).",
+  "author": {
+    "name": "Ryan Hamby",
+    "url": "https://github.com/RyanJHamby"
+  },
+  "homepage": "https://github.com/RyanJHamby/benchsane",
+  "repository": "https://github.com/RyanJHamby/benchsane",
+  "license": "Apache-2.0",
+  "keywords": [
+    "benchmark",
+    "performance",
+    "regression",
+    "ci",
+    "statistics",
+    "profiling",
+    "mcp",
+    "skill"
+  ],
+  "documentationUrl": "https://github.com/RyanJHamby/benchsane#readme",
+  "supportUrl": "https://github.com/RyanJHamby/benchsane/issues",
+  "icon": "./.claude-plugin/icon.png",
+  "skills": [
+    "./src/benchsane/skill"
+  ],
+  "mcpServers": {
+    "benchsane": {
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "benchsane[mcp]==0.2.0",
+        "benchsane-mcp"
+      ]
+    }
+  }
+}

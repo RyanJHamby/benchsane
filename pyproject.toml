@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "benchsane"
 dynamic = ["version"]
-description = "Benchmarking knowledge base, preflight checks and sound A/B comparison for people and agents."
+description = "Benchmark regressions in CI you can trust: PR and base measured on one runner, a calibrated verdict per benchmark. Drop-in for github-action-benchmark; GitLab, Jenkins, air-gapped; Skill and MCP server for agents."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Ryan Hamby" }]
-keywords = ["benchmark", "performance", "measurement", "mcp"]
+keywords = ["benchmark", "benchmarking", "performance", "performance-regression", "continuous-benchmarking", "ci", "github-actions", "gitlab-ci", "statistics", "a/b-testing", "hyperfine", "mcp", "agent-skills"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
@@ -24,13 +24,18 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
   "Topic :: System :: Benchmark",
 ]
 dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/RyanJHamby/benchsane"
+Documentation = "https://github.com/RyanJHamby/benchsane#readme"
+Source = "https://github.com/RyanJHamby/benchsane"
 Issues = "https://github.com/RyanJHamby/benchsane/issues"
+Changelog = "https://github.com/RyanJHamby/benchsane/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.2,<3"]
@@ -50,7 +55,7 @@ packages = ["src/benchsane"]
 core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/docs", "/examples", "/action.yml", "/README.md", "/LICENSE", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md"]
+include = ["/src", "/tests", "/docs", "/examples", "/ci", "/.claude-plugin", "/server.json", "/llms.txt", "/action.yml", "/README.md", "/LICENSE", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md"]
 core-metadata-version = "2.4"
 
 # Strict typing on the code that decides verdicts. The rest of the package is being brought up to it.

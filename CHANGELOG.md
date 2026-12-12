@@ -4,6 +4,13 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+### Added
+- Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane`, then `/plugin install benchsane@benchsane`, installs the Skill and the MCP server together. Codex setup in the README.
+- `docs/CI.md` and `ci/`: a GitLab CI/CD component, a Jenkinsfile and a Forgejo/Gitea workflow, all running `benchsane bench`.
+- `docs/COMPARISON.md`: benchsane next to github-action-benchmark, Bencher and CodSpeed, with an FAQ. `llms.txt` summarizes the project for LLMs.
+- `scripts/distribute.sh` (maintainer): repository topics, MCP Registry publishing and the GitLab component.
+- A test that every pinned version (server.json, plugin, docs, CI templates) matches the package version.
+
 ### Changed
 - The release workflow attests provenance and the SBOM with `actions/attest`, replacing the deprecated `actions/attest-build-provenance` and `actions/attest-sbom`. `scripts/sync-github.sh` copies reviewed workflow files from `docs/maintainers/` into `.github/`.
 

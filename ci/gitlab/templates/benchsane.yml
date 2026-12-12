@@ -1,0 +1,75 @@
+# benchsane for GitLab CI: run your benchmark suite on the merge request and its base, interleaved on
+# one runner, and fail only on changes that are real. Works on GitLab.com and self-managed GitLab.
+#
+#   include:
+#     - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.2.0
+#       inputs:
+#         tool: go
+#         run: go test -bench . -run '^$' > output.txt
+#         output-file-path: output.txt
+#         image: golang:1.23            # any image with your toolchain and python3 >= 3.10
+#
+# Air-gapped: copy this file into your own component project and set `install` to a mirror,
+# e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.2.0".
+spec:
+  inputs:
+    tool:
+      description: "Output format, same names as github-action-benchmark: cargo, go, benchmarkjs, pytest, googlecpp, catch2, customSmallerIsBetter, customBiggerIsBetter"
+    run:
+      description: "Command that runs the suite and writes output-file-path; it runs in a checkout of each ref"
+    output-file-path:
+      description: "File the command writes, relative to the repository root"
+    image:
+      description: "Image with your toolchain and python3 >= 3.10"
+      default: python:3.12
+    setup:
+      description: "Command run once in each ref before measuring, such as a build"
+      default: ""
+    runs:
+      description: "Randomized blocks per side (empty picks 10 or more by suite size)"
+      default: ""
+    min-effect:
+      description: "Smallest change that counts, as a fraction"
+      default: "0.01"
+    fail-on-regression:
+      description: "Fail the job if any benchmark is slower"
+      type: boolean
+      default: true
+    stage:
+      default: test
+    job-name:
+      default: benchsane
+    install:
+      description: "How to install benchsane in the job"
+      default: "python3 -m pip install --quiet benchsane==0.2.0"
+---
+"$[[ inputs.job-name ]]":
+  stage: $[[ inputs.stage ]]
+  image: $[[ inputs.image ]]
+  variables:
+    GIT_DEPTH: "0"            # bench checks out the base commit, so it needs history
+    # Inputs reach the shell as variables, never pasted into the script, so quotes and $ in commands are safe.
+    BENCHSANE_TOOL: {value: "$[[ inputs.tool ]]", expand: false}
+    BENCHSANE_RUN: {value: "$[[ inputs.run ]]", expand: false}
+    BENCHSANE_OUTPUT: {value: "$[[ inputs.output-file-path ]]", expand: false}
+    BENCHSANE_SETUP: {value: "$[[ inputs.setup ]]", expand: false}
+    BENCHSANE_RUNS: "$[[ inputs.runs ]]"
+    BENCHSANE_MIN_EFFECT: "$[[ inputs.min-effect ]]"
+    BENCHSANE_FAIL: "$[[ inputs.fail-on-regression ]]"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - $[[ inputs.install ]]
+    - git fetch --quiet origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
+    - set -- --tool "$BENCHSANE_TOOL" --run "$BENCHSANE_RUN" --output "$BENCHSANE_OUTPUT" --base "$BASE" --head HEAD --min-effect "$BENCHSANE_MIN_EFFECT" --out benchsane-run
+    - if [ -n "$BENCHSANE_SETUP" ]; then set -- "$@" --setup "$BENCHSANE_SETUP"; fi
+    - if [ -n "$BENCHSANE_RUNS" ]; then set -- "$@" --runs "$BENCHSANE_RUNS"; fi
+    - if [ "$BENCHSANE_FAIL" = "true" ]; then set -- "$@" --fail-on-regression; fi
+    - benchsane bench "$@"
+  after_script:
+    - cat benchsane-run/summary.md 2>/dev/null || true
+  artifacts:
+    when: always
+    paths: [benchsane-run/]
+    expose_as: benchsane report

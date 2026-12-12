@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Put benchsane where people and agents look for it. Run from a clean clone of benchsane, on main:
+#
+#   bash scripts/distribute.sh metadata       # GitHub description, topics and homepage (search ranking)
+#   bash scripts/distribute.sh mcp-registry   # official MCP Registry (PulseMCP and others mirror it)
+#   bash scripts/distribute.sh gitlab         # GitLab CI/CD Catalog component at gitlab.com/$GITLAB_NAMESPACE/benchsane
+#   bash scripts/distribute.sh all
+#
+# Each step is safe to re-run. Needs: gh (all), openssl and mcp-publisher (mcp-registry), glab (gitlab).
+set -euo pipefail
+
+REPO="RyanJHamby/benchsane"
+DOMAIN="ryanjhamby.dev"                     # server.json's name is dev.ryanjhamby/benchsane
+GITLAB_NAMESPACE="${GITLAB_NAMESPACE:-ryanjhamby}"
+KEY_DIR="${BENCHSANE_KEY_DIR:-$HOME/.config/benchsane}"
+say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null || die "$1 is not installed${2:+ ($2)}"; }
+
+[ -f src/benchsane/__init__.py ] && [ -f server.json ] || die "run this from the root of the benchsane clone"
+VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/benchsane/__init__.py)"
+[ -n "$VERSION" ] || die "couldn't read the version from src/benchsane/__init__.py"
+
+metadata() {
+  need gh
+  say "GitHub repository description, homepage and topics"
+  gh api -X PATCH "repos/$REPO" \
+    -f description="Benchmark regressions in CI you can trust: runs the PR and its base interleaved on one runner and flags only real changes. Drop-in for github-action-benchmark; GitLab, Jenkins, air-gapped; Skill + MCP for agents." \
+    -f homepage="https://pypi.org/project/benchsane/" >/dev/null
+  gh api -X PUT "repos/$REPO/topics" --input - >/dev/null <<'JSON'
+{"names":["benchmark","benchmarking","performance","performance-regression","regression-testing",
+ "continuous-benchmarking","github-actions","ci","statistics","python","cli","gitlab-ci","jenkins",
+ "mcp","mcp-server","claude-code","agent-skills","ai-agents","github-action-benchmark","hyperfine"]}
+JSON
+  gh api "repos/$REPO" --jq '"description: \(.description)\ntopics: \(.topics | join(", "))"'
+}
+
+mcp_registry() {
+  need openssl
+  need mcp-publisher "brew install mcp-publisher"
+  grep -q "\"version\": \"$VERSION\"" server.json || die "server.json isn't at version $VERSION"
+  mkdir -p "$KEY_DIR"; chmod 700 "$KEY_DIR"
+  key="$KEY_DIR/mcp-registry-$DOMAIN.pem"
+  if [ ! -f "$key" ]; then
+    say "Creating a signing key for $DOMAIN (kept at $key, never committed)"
+    openssl genpkey -algorithm Ed25519 -out "$key"; chmod 600 "$key"
+  fi
+  pub="$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | base64)"
+  record="v=MCPv1; k=ed25519; p=$pub"
+  if dig +short TXT "$DOMAIN" 2>/dev/null | tr -d '"' | grep -qF "$record"; then
+    echo "DNS proof record already in place"
+  else
+    say "Add this TXT record at your DNS provider for $DOMAIN (host/name: @)"
+    echo "  $record"
+    read -r -p "Press Enter once it's saved; the script waits for it to appear... " _
+    for _ in $(seq 60); do
+      dig +short TXT "$DOMAIN" 2>/dev/null | tr -d '"' | grep -qF "$record" && break
+      sleep 10
+    done
+  fi
+  priv="$(openssl pkey -in "$key" -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
+  say "Publishing server.json $VERSION to the MCP Registry"
+  mcp-publisher login dns --domain "$DOMAIN" --private-key "$priv"
+  mcp-publisher publish
+  curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=benchsane" | head -c 400; echo
+}
+
+gitlab() {
+  need glab "brew install glab, then glab auth login"
+  need git
+  project="$GITLAB_NAMESPACE/benchsane"
+  grep -q "gitlab.com/$project/" docs/CI.md || die "docs/CI.md names a different GitLab path; set GITLAB_NAMESPACE or ask for the docs to be updated"
+  say "GitLab project $project"
+  if ! glab api "projects/${project//\//%2F}" >/dev/null 2>&1; then
+    glab repo create "$project" --public \
+      --description "benchsane CI/CD component: benchmark regressions you can trust, measured on the MR and its base on one runner" >/dev/null
+    echo "created https://gitlab.com/$project"
+  else
+    echo "exists"
+  fi
+  work="$(mktemp -d)"; trap 'rm -rf "$work"' RETURN
+  mkdir -p "$work/templates"
+  cp ci/gitlab/templates/benchsane.yml "$work/templates/benchsane.yml"
+  cp LICENSE "$work/LICENSE"
+  cp ci/gitlab/README.md "$work/README.md"
+  cp ci/gitlab/release.gitlab-ci.yml "$work/.gitlab-ci.yml"
+  (
+    cd "$work"
+    git init -q -b main
+    git add -A
+    git -c commit.gpgsign=false commit -q -m "benchsane component $VERSION (from github.com/$REPO)"
+    git remote add origin "https://gitlab.com/$project.git"
+    git -c credential.helper= -c credential.helper="!glab auth git-credential" push -q --force origin main
+    if git -c credential.helper= -c credential.helper="!glab auth git-credential" ls-remote --tags origin "refs/tags/$VERSION" | grep -q .; then
+      echo "tag $VERSION already published"
+    else
+      git tag "$VERSION" && git -c credential.helper= -c credential.helper="!glab auth git-credential" push -q origin "$VERSION"
+      echo "pushed tag $VERSION; its pipeline publishes the catalog release"
+    fi
+  )
+  say "Marking the project as a CI/CD Catalog resource"
+  glab api graphql -f query="mutation { catalogResourcesCreate(input: {projectPath: \"$project\"}) { errors } }" || \
+    echo "If that failed: Settings > General > Visibility > turn on 'CI/CD Catalog project'."
+  echo "Catalog: https://gitlab.com/explore/catalog/$project"
+}
+
+case "${1:-}" in
+  metadata) metadata ;;
+  mcp-registry) mcp_registry ;;
+  gitlab) gitlab ;;
+  all) metadata; mcp_registry; gitlab ;;
+  *) sed -n '2,10p' "$0"; exit 2 ;;
+esac
