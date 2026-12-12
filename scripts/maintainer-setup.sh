@@ -7,7 +7,7 @@
 #   1. Copies docs/maintainers/release.workflow.yml to .github/workflows/release.yml
 #   2. Adds the strict type check and coverage floor to CI
 #   3. Refreshes uv.lock for the new dev dependencies
-#   4. Runs the type check and the tests locally, then opens a PR and merges it (admin)
+#   4. Runs the type check and the tests locally (SKIP_LOCAL_TESTS=1 skips the tests), then opens a PR and merges it (admin)
 #   5. Creates the "pypi" deployment environment: your approval required, only v* tags
 #   6. Opens PyPI's trusted-publisher form with the values to paste (PyPI has no API for this)
 #
@@ -68,7 +68,12 @@ git diff --quiet -- uv.lock || changed=1
 if [ "$changed" = 1 ]; then
   say "Checking locally before merging: type check and full test suite with coverage floor"
   uv run --quiet --extra dev --extra mcp python -m mypy
-  uv run --quiet --extra dev --extra mcp pytest -q -rs --cov --cov-report=term | tail -5
+  if [ "${SKIP_LOCAL_TESTS:-0}" = 1 ]; then
+    echo "SKIP_LOCAL_TESTS=1: skipping the local test run (CI runs the same suite on every push)"
+  else
+    echo "about 2 minutes; set SKIP_LOCAL_TESTS=1 to skip"
+    uv run --quiet --extra dev --extra mcp pytest -q -rs --cov --cov-report=term
+  fi
 
   say "Committing and opening the PR"
   git add .github/workflows/release.yml .github/workflows/ci.yml uv.lock

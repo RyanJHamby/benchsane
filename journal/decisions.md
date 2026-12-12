@@ -149,3 +149,7 @@ macOS couldn't be put on a per-iteration scale: measured startup was about the s
 ## 2026-12-12 (agent/release-0.2.0)
 
 While preparing the release notes I found that a `v0.1.0` tag and GitHub release already exist, from 2026-11-24 (the knowledge base, doctor and ab), and that nothing named benchsane is on PyPI (the API returns 404). Re-pointing a published tag would break anyone who pinned it and undercuts the "signed, reproducible releases" story. So the Dec 28 release is 0.2.0, and the version, server.json, the pins in the docs, SECURITY.md and the release workflow comments are bumped to match. The CHANGELOG's Unreleased entries become the 0.2.0 section (Ryan chose to release on 2026-12-12 and keep the public announcement on Jan 13).
+
+## 2026-12-12 (agent/hermetic-git-tests)
+
+Ryan's run of maintainer-setup.sh hung for over 20 minutes on the local pytest step on his Mac. Cause: the tests build throwaway repos and run `git tag base`, and they inherited his global git config. With tag signing on (and an SSH or 1Password signing agent), git waited on a prompt nobody could see, because the test captures output. I reproduced it here by pointing GIT_CONFIG_GLOBAL at a config with tag.gpgSign and commit.gpgSign set. tests/conftest.py now gives every test an empty global config (and no system config, no terminal prompt, a no-op editor). Under that same hostile config, the full suite passes: 191. The script also shows pytest output now instead of piping it through `tail`, and SKIP_LOCAL_TESTS=1 skips the local run.
