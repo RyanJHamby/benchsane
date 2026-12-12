@@ -196,7 +196,10 @@
        "type": "number"
       },
       "method": {
-       "const": "percentile_bootstrap"
+       "enum": [
+        "percentile_bootstrap",
+        "sign_test_exact"
+       ]
       },
       "ratio_lower": {
        "type": "number"

@@ -1,0 +1,43 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/RyanJHamby/benchsane/schemas/check.schema.json",
+ "title": "benchsane claim check",
+ "type": "object",
+ "required": ["schema", "tool", "created_at", "claim", "refs", "command", "measured", "host_calibrated", "verdict", "reason", "evidence"],
+ "properties": {
+  "schema": {"const": "benchsane.check/v1"},
+  "tool": {"type": "string"},
+  "created_at": {"type": "string", "format": "date-time"},
+  "claim": {
+   "type": "object",
+   "required": ["direction", "ratio"],
+   "properties": {
+    "text": {"type": ["string", "null"]},
+    "direction": {"enum": ["faster", "slower"]},
+    "ratio": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "basis": {"type": ["string", "null"]}
+   }
+  },
+  "refs": {
+   "type": "object",
+   "required": ["base", "head"],
+   "properties": {"base": {"type": "string"}, "head": {"type": "string"}}
+  },
+  "command": {"type": "string"},
+  "setup": {"type": ["string", "null"]},
+  "measured": {
+   "type": "object",
+   "required": ["ratio", "ci95", "ci99", "blocks"],
+   "properties": {
+    "ratio": {"type": "number"},
+    "ci95": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "ci99": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "blocks": {"type": "integer", "minimum": 1}
+   }
+  },
+  "host_calibrated": {"type": "boolean"},
+  "verdict": {"enum": ["supported", "smaller-than-claimed", "not-supported", "contradicted", "inconclusive", "below-detection-floor"]},
+  "reason": {"type": "string"},
+  "evidence": {"type": "object"}
+ }
+}

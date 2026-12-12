@@ -13,7 +13,7 @@ import re
 import shlex
 
 from . import formats
-from .stats import ratio_ci, verdict
+from .stats import CI_METHOD_KEYS, ratio_ci, verdict
 
 SCHEMA_EVIDENCE = "benchsane.evidence/v0"
 FENCE = "benchsane-evidence"
@@ -147,7 +147,11 @@ def _recompute(block, result):
     metric = block["comparison"]["metric"]
     a = [s[metric] for s in result["samples"][base]]
     b = [s[metric] for s in result["samples"][cand]]
-    ci = ratio_ci(a, b, paired=True, level=block["comparison"]["ci"]["level"])
+    method = CI_METHOD_KEYS.get(block["comparison"]["ci"]["method"])
+    if method is None:
+        out.append(f"unknown interval method {block['comparison']['ci']['method']!r}; can't recompute")
+        return out
+    ci = ratio_ci(a, b, paired=True, level=block["comparison"]["ci"]["level"], method=method)
     c = block["comparison"]
     for name, mine, theirs in (("ratio", ci["ratio"], c["ratio"]), ("ratio_lower", ci["lo"], c["ci"]["ratio_lower"]),
                                ("ratio_upper", ci["hi"], c["ci"]["ratio_upper"])):

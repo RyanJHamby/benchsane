@@ -1,0 +1,43 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/RyanJHamby/benchsane/schemas/plan.schema.json",
+ "title": "benchsane sample-size plan",
+ "type": "object",
+ "required": ["schema", "tool", "created_at", "inputs", "design", "runs_needed", "curve"],
+ "properties": {
+  "schema": {"const": "benchsane.plan/v1"},
+  "tool": {"type": "string"},
+  "created_at": {"type": "string", "format": "date-time"},
+  "inputs": {
+   "type": "object",
+   "required": ["sources", "pairs", "noise_mad_percent"],
+   "properties": {
+    "sources": {"type": "array", "items": {"type": "string"}},
+    "pairs": {"type": "integer", "minimum": 1},
+    "noise_mad_percent": {"type": "number", "minimum": 0}
+   }
+  },
+  "design": {
+   "type": "object",
+   "required": ["effect", "level", "target_power", "ci_method", "simulations", "seed", "max_runs"],
+   "properties": {
+    "effect": {"type": "number", "exclusiveMinimum": 0},
+    "level": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+    "target_power": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+    "ci_method": {"const": "sign_test_exact"},
+    "simulations": {"type": "integer", "minimum": 1},
+    "seed": {"type": "integer"},
+    "max_runs": {"type": "integer", "minimum": 6}
+   }
+  },
+  "runs_needed": {"type": ["integer", "null"], "minimum": 6},
+  "curve": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["runs", "power"],
+    "properties": {"runs": {"type": "integer", "minimum": 6}, "power": {"type": "number", "minimum": 0, "maximum": 1}}
+   }
+  }
+ }
+}

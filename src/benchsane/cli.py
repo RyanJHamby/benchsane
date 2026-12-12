@@ -4,12 +4,16 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 from importlib import resources
 
 from . import __version__
 from . import ab as ab_mod
 from . import calibrate as calibrate_mod
+from . import check as check_mod
+from . import claims as claims_mod
+from . import plan as plan_mod
 from . import capture as capture_mod
 from . import compare as compare_mod
 from . import doctor as doctor_mod
@@ -63,7 +67,8 @@ def cmd_ab(args):
 
     try:
         r, env = ab_mod.run_ab(args.a, None if args.aa else args.b, runs=args.runs, warmup=args.warmup, seed=args.seed, out=args.out,
-                               shell=args.shell, env_pad=args.env_pad, cpus=cpus, min_effect=args.min_effect, redact=args.redact_commands, progress=progress)
+                               shell=args.shell, env_pad=args.env_pad, cpus=cpus, min_effect=args.min_effect, redact=args.redact_commands, progress=progress,
+                               ci_method=args.ci_method)
     except RuntimeError as e:
         print(f"\nAborted: {e}", file=sys.stderr)
         return 1
@@ -205,6 +210,76 @@ def cmd_evidence(args):
     return 0 if all(r["ok"] for r in reports) else 1
 
 
+def cmd_check(args):
+    try:
+        if args.claim:
+            claim = dict(claims_mod.parse_claim(args.claim), text=args.claim)
+        else:
+            with open(args.claim_from, encoding="utf-8") as f:
+                found = claims_mod.extract(f.read())
+            if not found:
+                print(f"No speed claim found in {args.claim_from}; nothing to check.", file=sys.stderr)
+                return 1
+            claim = next((c for c in found if c["ratio"] is not None), found[0])
+        calibration = None
+        if args.calibration:
+            with open(args.calibration, encoding="utf-8") as f:
+                calibration = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+
+    def progress(i, n):
+        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+
+    try:
+        c = check_mod.run_check(args.cmd, args.base, args.head, claim, runs=args.runs, warmup=args.warmup, setup=args.setup,
+                                seed=args.seed, calibration=calibration, out=args.out, progress=progress)
+    except (RuntimeError, subprocess.CalledProcessError) as e:
+        detail = getattr(e, "stderr", None) or ""
+        print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
+        return 1
+    print(file=sys.stderr)
+    print(json.dumps(c, indent=1) if args.json else check_mod.render(c))
+    return 4 if args.fail and c["verdict"] in check_mod.ACCUSING else 0
+
+
+def cmd_claims(args):
+    if args.file == "-":
+        text = sys.stdin.read()
+    else:
+        with open(args.file, encoding="utf-8") as f:
+            text = f.read()
+    found = claims_mod.extract(text)
+    if args.json:
+        print(json.dumps(found, indent=1))
+    else:
+        for c in found:
+            size = "no single magnitude" if c["ratio"] is None else f"time ratio {c['ratio']:.3g}" + (" (percent: ambiguous)" if c["basis"] == "ambiguous_percent" else "")
+            print(f"- {c['direction']}, {size}: {c['text']}")
+        if not found:
+            print("No speed claims found.")
+    return 0 if found else 1
+
+
+def cmd_plan(args):
+    docs = []
+    for path in args.from_files:
+        try:
+            with open(path, encoding="utf-8") as f:
+                docs.append(json.load(f))
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"Can't read {path}: {e}", file=sys.stderr)
+            return 2
+    try:
+        p = plan_mod.make_plan(docs, args.effect, args.level, args.power, args.max_runs, args.simulations)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(p, indent=1) if args.json else plan_mod.render(p))
+    return 0 if p["runs_needed"] is not None else 1
+
+
 def cmd_schema(args):
     print((resources.files("benchsane") / "schemas" / f"{args.name}.schema.json").read_text(encoding="utf-8"), end="")
     return 0
@@ -298,6 +373,8 @@ def parser():
     a.add_argument("--cpus", help="pin to CPUs, e.g. 2,3 (Linux)")
     a.add_argument("--min-effect", type=float, default=0.01)
     a.add_argument("--redact-commands", action="store_true", help="leave command strings out of outputs")
+    a.add_argument("--ci-method", choices=["sign", "bootstrap"], default="sign",
+                   help="interval for the median paired ratio: exact sign test (default) or percentile bootstrap")
     a.add_argument("--json", action="store_true")
     a.set_defaults(fn=cmd_ab)
 
@@ -317,6 +394,39 @@ def parser():
     cal.add_argument("--rescore", metavar="FILE", nargs="+", help="re-score saved calibration.json files (pooled) instead of running")
     cal.add_argument("--json", action="store_true")
     cal.set_defaults(fn=cmd_calibrate)
+
+    ck = sub.add_parser("check", help="run a benchmark on two git refs and judge a speed claim against the data")
+    ck.add_argument("--cmd", required=True, help="benchmark command, run in each ref's worktree")
+    ck.add_argument("--base", required=True, help="baseline ref, e.g. origin/main")
+    ck.add_argument("--head", default="HEAD", help="candidate ref (default HEAD)")
+    g = ck.add_mutually_exclusive_group(required=True)
+    g.add_argument("--claim", help='explicit claim, e.g. "2x faster" or "15%% faster"')
+    g.add_argument("--claim-from", metavar="FILE", help="read the claim from a PR body or commit message")
+    ck.add_argument("--setup", help="shell command run once in each worktree before measuring (e.g. a build)")
+    ck.add_argument("--runs", type=int, default=30)
+    ck.add_argument("--warmup", type=int, default=2)
+    ck.add_argument("--seed", type=int)
+    ck.add_argument("--calibration", metavar="FILE", help="this host's calibration.json (detection floor; allows verdicts off Linux)")
+    ck.add_argument("--out", help="directory for samples.json, env.json and report.md")
+    ck.add_argument("--fail", action="store_true", help="exit 4 when the verdict is against the claim")
+    ck.add_argument("--json", action="store_true")
+    ck.set_defaults(fn=cmd_check)
+
+    cl = sub.add_parser("claims", help="list the speed claims in a PR body or commit message (rule-based)")
+    cl.add_argument("file", help="text file, or - for stdin")
+    cl.add_argument("--json", action="store_true")
+    cl.set_defaults(fn=cmd_claims)
+
+    pl = sub.add_parser("plan", help="how many blocks an A/B needs to detect an effect, from A/A noise you've measured")
+    pl.add_argument("--from", dest="from_files", metavar="FILE", nargs="+", required=True,
+                    help="ab samples.json (ideally --aa on the same command and machine) or calibration.json")
+    pl.add_argument("--effect", type=float, required=True, help="smallest change worth detecting, as a fraction (0.05 = 5%%)")
+    pl.add_argument("--level", type=float, default=0.95)
+    pl.add_argument("--power", type=float, default=0.8, help="chance of detecting the effect (default 0.8)")
+    pl.add_argument("--max-runs", type=int, default=400)
+    pl.add_argument("--simulations", type=int, default=2000)
+    pl.add_argument("--json", action="store_true")
+    pl.set_defaults(fn=cmd_plan)
 
     m = sub.add_parser("compare", help="compare two result files")
     m.add_argument("baseline")
@@ -343,7 +453,7 @@ def parser():
     v.set_defaults(fn=cmd_evidence)
 
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")

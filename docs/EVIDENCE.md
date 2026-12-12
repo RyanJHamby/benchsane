@@ -34,7 +34,7 @@ Exit code 0 means every block passed, 1 means at least one has a problem, and 4 
 
 **Without the samples**, it checks that the block is well formed and internally consistent: the ratio lies inside its own interval, `change_percent` matches the ratio, and the verdict follows from the interval and threshold.
 
-**With the samples**, it also checks that `samples.json` hashes to `samples_sha256`, and recomputes the ratio and interval from the raw data.
+**With the samples**, it also checks that `samples.json` hashes to `samples_sha256`, and recomputes the ratio and interval from the raw data with the method the block names (`comparison.ci.method`: `sign_test_exact` or `percentile_bootstrap`).
 
 Problems mean the block shouldn't be trusted as written. Warnings are caveats to state alongside the claim: few blocks, a host that isn't graded clean, a dirty working tree, or redacted commands that nobody else can rerun.
 

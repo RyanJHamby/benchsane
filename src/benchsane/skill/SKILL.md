@@ -22,7 +22,7 @@ Use the `benchsane` CLI if it's on PATH. Otherwise use `uvx benchsane ...`, or t
 
 Applies to any "faster", "N% less time" or "Nx" in a commit message, PR description, changelog or reply.
 
-1. Measure it first: steps 5 and 6 above, on the base and the changed code. No run, no claim. Describe the change without a speed claim instead.
+1. Measure it first: steps 5 and 6 above, on the base and the changed code. No run, no claim. Describe the change without a speed claim instead. To size the run, do a short A/A of the base (`benchsane ab -a '<cmd>' --aa --runs 30 --out bench/runs/<date>-aa`), then `benchsane plan --from bench/runs/<date>-aa/samples.json --effect <smallest change you'd claim>` and use the blocks it gives.
 2. Claim only what the verdict says. `faster` lets you state the measured change with its interval. `no-detectable-difference` or `below-threshold` means you say exactly that, not "slightly faster".
 3. Attach the evidence: `benchsane export bench/runs/<date>-<name>/samples.json --to evidence`, and paste the output under the claim. Keep `samples.json` where a reviewer can get it.
 4. Say what the benchmark doesn't cover (other inputs, other machines, production load).

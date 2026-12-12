@@ -100,3 +100,18 @@ def test_cli_verify_fails_on_tampered_block(tmp_path, capsys):
     f.write_text(json.dumps(block))
     assert cli.main(["evidence", "verify", str(f)]) == 1
     assert "PROBLEMS" in capsys.readouterr().out
+
+
+def test_block_records_sign_interval_and_bootstrap_blocks_still_verify(tmp_path):
+    result, env, _ = make(tmp_path)
+    block = evidence.from_result(result, env)
+    assert block["comparison"]["ci"]["method"] == "sign_test_exact"
+    boot_out = tmp_path / "boot"
+    run_ab(FAST, FAST, runs=12, warmup=0, seed=5, out=str(boot_out), ci_method="bootstrap")
+    boot = json.loads((boot_out / "samples.json").read_text())
+    boot_block = evidence.from_result(boot, env)
+    assert boot_block["comparison"]["ci"]["method"] == "percentile_bootstrap"
+    assert evidence.verify(boot_block, boot)["ok"]
+    mislabelled = copy.deepcopy(boot_block)
+    mislabelled["comparison"]["ci"]["method"] = "sign_test_exact"  # same numbers, wrong method: recompute disagrees
+    assert not evidence.verify(mislabelled, boot)["ok"]

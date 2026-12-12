@@ -97,3 +97,9 @@ def test_sign_interval_rejects_unpaired_and_unknown_methods():
         ratio_ci([1.0, 2.0], [1.0, 2.0], paired=False, method="sign")
     with pytest.raises(ValueError):
         ratio_ci([1.0, 2.0], [1.0, 2.0], paired=True, method="magic")
+
+
+def test_sign_interval_with_too_few_pairs_reports_its_real_coverage():
+    ci = ratio_ci([1.0] * 4, [1.1, 1.2, 1.05, 1.3], paired=True, level=0.95, method="sign")
+    assert ci["lo"] == pytest.approx(1.05) and ci["hi"] == pytest.approx(1.3)
+    assert ci["achieved_level"] == pytest.approx(0.875)  # 1 - 2/2**4
