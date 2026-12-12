@@ -4,6 +4,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+### Fixed
+- `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
+
 ### Added
 - Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane`, then `/plugin install benchsane@benchsane`, installs the Skill and the MCP server together. Codex setup in the README.
 - `docs/CI.md` and `ci/`: a GitLab CI/CD component, a Jenkinsfile and a Forgejo/Gitea workflow, all running `benchsane bench`.

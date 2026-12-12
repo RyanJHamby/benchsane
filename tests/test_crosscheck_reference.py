@@ -24,7 +24,7 @@ def _random_logs(n: int) -> list[float]:
     return [RNG.gauss(shift, 0.05) for _ in range(n)]
 
 
-@pytest.mark.parametrize("n", [1, 2, 5, 6, 7, 10, 11, 14, 20, 30, 50, 100])
+@pytest.mark.parametrize("n", [1, 2, 5, 6, 7, 10, 11, 14, 20, 30, 50, 100, 1023, 1100, 3000])
 def test_sign_p_matches_scipy_binomtest(n: int) -> None:
     for _ in range(40):
         logs = _random_logs(n)
