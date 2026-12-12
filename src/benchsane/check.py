@@ -17,6 +17,7 @@ calibration file is given. Elsewhere they become inconclusive and the reason say
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import platform
 import shlex
@@ -89,23 +90,30 @@ def _claim_arg(claim):
     return f"{1 / r:.6g}x faster" if claim["direction"] == "faster" else f"{r:.6g}x slower"
 
 
-def run_check(cmd, base, head, claim, runs=30, warmup=2, setup=None, seed=None, calibration=None, repo=".", out=None, progress=None):
-    """claim is a classify()/parse_claim() dict with direction and ratio (ratio may be None)."""
-    repo = _git(["rev-parse", "--show-toplevel"], cwd=repo)
-    shas = {name: _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=repo) for name, ref in (("base", base), ("head", head))}
-    with tempfile.TemporaryDirectory(prefix="benchsane-check-") as tmp:
+@contextlib.contextmanager
+def worktrees(refs, setup=None, repo="."):
+    """Check out each {name: ref} as a detached worktree in a temp dir; yields (repo_root, shas, dirs). Removed after."""
+    root = _git(["rev-parse", "--show-toplevel"], cwd=repo)
+    shas = {name: _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=root) for name, ref in refs.items()}
+    with tempfile.TemporaryDirectory(prefix="benchsane-") as tmp:
         dirs = {}
         try:
             for name, sha in shas.items():
                 dirs[name] = os.path.join(tmp, name)
-                _git(["worktree", "add", "--detach", "--quiet", dirs[name], sha], cwd=repo)
+                _git(["worktree", "add", "--detach", "--quiet", dirs[name], sha], cwd=root)
                 if setup:
                     subprocess.run(setup, shell=True, cwd=dirs[name], check=True, capture_output=True)
-            result, env = run_ab(cmd, cmd, runs=runs, warmup=warmup, seed=seed, out=out, progress=progress,
-                                 cwds=(dirs["base"], dirs["head"]))
+            yield root, shas, dirs
         finally:
             for d in dirs.values():
-                subprocess.run(["git", "worktree", "remove", "--force", d], cwd=repo, capture_output=True, check=False)
+                subprocess.run(["git", "worktree", "remove", "--force", d], cwd=root, capture_output=True, check=False)
+
+
+def run_check(cmd, base, head, claim, runs=30, warmup=2, setup=None, seed=None, calibration=None, repo=".", out=None, progress=None):
+    """claim is a classify()/parse_claim() dict with direction and ratio (ratio may be None)."""
+    with worktrees({"base": base, "head": head}, setup, repo) as (_root, shas, dirs):
+        result, env = run_ab(cmd, cmd, runs=runs, warmup=warmup, seed=seed, out=out, progress=progress,
+                             cwds=(dirs["base"], dirs["head"]))
     a = [s[formats.PRIMARY_METRIC] for s in result["samples"]["A"]]
     b = [s[formats.PRIMARY_METRIC] for s in result["samples"]["B"]]
     ci95 = ratio_ci(a, b, paired=True, level=SUPPORT_LEVEL, method="sign")

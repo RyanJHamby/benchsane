@@ -102,3 +102,9 @@ Action `mode: claim`. It writes to the job summary and an output file only. It d
 ## 2026-12-11 19:00 UTC (agent/check)
 
 The end-to-end check test failed on the macOS CI cell: 60 vs 20 ms sleeps at 10 blocks came back `inconclusive`, so at least two pairs had flipped. The sign interval at n=10 needs 9 of 10 pairs in one direction. I widened the gap to 150 vs 10 ms at 12 blocks, rather than loosening the assertion. It fits the calibration reading that macOS runners are noisy.
+
+## 2026-12-12 (agent/bench, on agent/suite-parsers)
+
+`benchsane bench` is the core of the drop-in Action. It reuses `check`'s worktrees (now a context manager) and the suite parsers. It runs each block as base and head in random order, keeps only benchmarks present in every block so pairs stay aligned, and gives each benchmark a sign-test interval and a two-sided sign-test p-value, Holm-corrected across the suite.
+
+The first CLI test failed in an informative way. At 6 runs with 2 benchmarks, nothing could be flagged even for a 2x change, because the smallest possible sign-test p is 2/2^n, so Holm needs 2/2^n * m < alpha. At my planned default of 10 runs, any suite over 25 benchmarks could never flag a regression, which would have made the Action look broken on exactly the large suites it is meant for. So the default run count is now max(10, floor + 4), with floor = min_blocks(m). That gives 11 runs for 2 benchmarks and 15 for 40. The count is picked after the first block, once the suite size is known. A run below the floor says so in the output instead of quietly reporting "no change". The time budget never stops before the floor. A noise-only simulation (40 benchmarks, 5% lognormal noise, 50 suites) flagged at most 5 of 50 suites in the test, as Holm should. That's a unit test, not a calibration on real runners. The real-runner launch numbers are step 5.
