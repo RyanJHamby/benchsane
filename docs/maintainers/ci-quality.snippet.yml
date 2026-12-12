@@ -1,0 +1,7 @@
+# Steps to add to the Linux / Python 3.12 job in .github/workflows/ci.yml (agents can't edit .github/).
+# They make the trust checks enforced, not just available.
+      - run: pip install -e '.[dev,mcp]'
+      - name: Type check the verdict code (strict)
+        run: python -m mypy                      # files and strictness come from [tool.mypy] in pyproject.toml
+      - name: Tests with coverage floor
+        run: pytest -q -rs --cov --cov-report=term   # floor in [tool.coverage.report]; fails below it
