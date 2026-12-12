@@ -3,5 +3,5 @@
       - run: pip install -e '.[dev,mcp]'
       - name: Type check the verdict code (strict)
         run: python -m mypy                      # files and strictness come from [tool.mypy] in pyproject.toml
-      - name: Tests with coverage floor
-        run: pytest -q -rs --cov --cov-report=term   # floor in [tool.coverage.report]; fails below it
+      - name: Tests (coverage floor on Linux cells; doctor/capture have Linux-only paths)
+        run: pytest -q -rs ${{ runner.os == 'Linux' && '--cov --cov-report=term' || '' }}
