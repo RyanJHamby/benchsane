@@ -4,7 +4,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
-## 0.2.0 - 2026-12-28
+## 0.2.0 - 2026-12-12
 
 The first release published to PyPI. The `v0.1.0` tag (2026-11-24) marked the knowledge base, `doctor` and `ab`, and was never uploaded, so this release takes the next minor version rather than reuse a tag.
 
