@@ -14,7 +14,7 @@ benchsane export bench/runs/2026-12-10-parse/samples.json --to evidence
 The output is Markdown to paste into a PR: one readable sentence, then the JSON in a fenced block tagged `benchsane-evidence`.
 
 ````markdown
-**Speed evidence (benchsane 0.1.0):** Candidate is N% faster than baseline in median process.wall_time (95% CI ...; n=30/30 process runs; <CPU>, ...).
+**Speed evidence (benchsane 0.2.0):** Candidate is N% faster than baseline in median process.wall_time (95% CI ...; n=30/30 process runs; <CPU>, ...).
 
 ```benchsane-evidence
 { "schema": "benchsane.evidence/v0", ... }

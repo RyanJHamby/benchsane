@@ -91,7 +91,7 @@ they cost anyone time on a real PR.
 The job that runs the PR's code should not hold a write token. To post the summary as a comment, upload
 `${{ steps.benchsane.outputs.report }}` as an artifact and post it from a second job that has
 `pull-requests: write` and runs only for PRs from the same repository. A ready-made recipe will be
-added before 0.1.0.
+added before 0.2.0.
 
 ## What the verdicts mean
 

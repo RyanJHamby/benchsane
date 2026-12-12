@@ -11,9 +11,9 @@
 #   1. PyPI: add a Trusted Publisher for project "benchsane": owner RyanJHamby, repo benchsane,
 #      workflow release.yml, environment pypi.
 #   2. GitHub: Settings -> Environments -> new "pypi", require your approval, allow only tags v*.
-#   3. Sign tags: git tag -s v0.1.0 -m "benchsane 0.1.0" (your SSH signing key already signs commits).
+#   3. Sign tags: git tag -s v0.2.0 -m "benchsane 0.2.0" (your SSH signing key already signs commits).
 #
-# Verify a release:  gh attestation verify benchsane-0.1.0-py3-none-any.whl --repo RyanJHamby/benchsane
+# Verify a release:  gh attestation verify benchsane-0.2.0-py3-none-any.whl --repo RyanJHamby/benchsane
 #
 # Actions are pinned to full commit SHAs (tags in comments); update them deliberately.
 name: release
