@@ -21,6 +21,8 @@ import random
 import statistics as st
 import subprocess
 import time
+from collections.abc import Callable, Sequence
+from typing import Any
 
 from . import formats, suites
 from .capture import capture
@@ -30,7 +32,7 @@ from .stats import sign_ci
 SCHEMA_BENCH = "benchsane.bench/v1"
 
 
-def sign_p(logs):
+def sign_p(logs: Sequence[float]) -> float:
     """Two-sided exact sign-test p-value for median 0. Zero differences are dropped."""
     pos = sum(x > 0 for x in logs)
     neg = sum(x < 0 for x in logs)
@@ -38,11 +40,11 @@ def sign_p(logs):
     if n == 0:
         return 1.0
     k = min(pos, neg)
-    tail = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    tail: float = sum(math.comb(n, i) for i in range(k + 1)) / 2.0 ** n
     return min(1.0, 2 * tail)
 
 
-def holm(pvalues):
+def holm(pvalues: Sequence[float]) -> list[float]:
     """Holm-adjusted p-values, in the input order."""
     order = sorted(range(len(pvalues)), key=lambda i: pvalues[i])
     adj, running = [0.0] * len(pvalues), 0.0
@@ -52,7 +54,7 @@ def holm(pvalues):
     return adj
 
 
-def min_blocks(benchmarks, alpha=0.05):
+def min_blocks(benchmarks: int, alpha: float = 0.05) -> int:
     """Fewest blocks at which a perfectly consistent change can still pass Holm: 2 / 2**n * m < alpha.
 
     Below this, the suite cannot flag anything however large the change, so it is a floor, not a target.
@@ -60,12 +62,12 @@ def min_blocks(benchmarks, alpha=0.05):
     return max(2, math.floor(math.log2(2 * max(1, benchmarks) / alpha)) + 1)
 
 
-def default_blocks(benchmarks, alpha=0.05):
+def default_blocks(benchmarks: int, alpha: float = 0.05) -> int:
     """10, or enough blocks above the floor to leave room for noisy pairs on big suites."""
     return max(10, min_blocks(benchmarks, alpha) + 4)
 
 
-def analyse(rows, alpha=0.05, min_effect=0.01):
+def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: float = 0.01) -> list[dict[str, Any]]:
     """rows: {name: {"unit", "bigger_is_better", "base": [...], "head": [...]}} with paired lists. Returns per-benchmark results."""
     names = [n for n, r in rows.items() if len(r["base"]) == len(r["head"]) >= 2 and all(v > 0 for v in r["base"] + r["head"])]
     out = []
@@ -91,7 +93,7 @@ def analyse(rows, alpha=0.05, min_effect=0.01):
     return out
 
 
-def _run_suite(cmd, cwd, output, tool):
+def _run_suite(cmd: str, cwd: str, output: str, tool: str) -> list[dict[str, Any]]:
     path = os.path.join(cwd, output)
     if os.path.exists(path):
         os.remove(path)
@@ -104,14 +106,17 @@ def _run_suite(cmd, cwd, output, tool):
         return suites.parse(tool, f.read())
 
 
-def run_bench(tool, cmd, output, base, head="HEAD", runs=None, setup=None, warmup=1, max_minutes=None, aa=False, seed=None,
-              alpha=0.05, min_effect=0.01, repo=".", progress=None):
+def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", runs: int | None = None, setup: str | None = None,
+              warmup: int = 1, max_minutes: float | None = None, aa: bool = False, seed: int | None = None,
+              alpha: float = 0.05, min_effect: float = 0.01, repo: str = ".",
+              progress: Callable[[int, int], None] | None = None) -> dict[str, Any]:
     seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
     rng = random.Random(seed)
     refs = {"base": base, "head": base if aa else head}
     env = capture()
     started = time.time()
-    rows, order_log = {}, []
+    rows: dict[str, dict[str, Any]] = {}
+    order_log: list[list[str]] = []
     target = runs
     with worktrees(refs, setup, repo) as (_root, shas, dirs):
         for _ in range(warmup):
@@ -158,11 +163,22 @@ def run_bench(tool, cmd, output, base, head="HEAD", runs=None, setup=None, warmu
     }
 
 
-def _fmt(v, unit):
+def rescore(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """Recompute every verdict from a bench record's own raw values and design. Pure: same record, same output.
+
+    `rescore(r) == r["benchmarks"]` is how a reader checks a published result without rerunning it.
+    """
+    meta = {b["name"]: b for b in r["benchmarks"]}
+    rows = {n: {"unit": meta[n]["unit"], "bigger_is_better": meta[n]["bigger_is_better"], "base": v["base"], "head": v["head"]}
+            for n, v in r["raw"].items() if n in meta}
+    return analyse(rows, r["design"]["alpha"], r["design"]["min_effect"])
+
+
+def _fmt(v: float, unit: str) -> str:
     return f"{v:.4g} {unit}"
 
 
-def render(r):
+def render(r: dict[str, Any]) -> str:
     c, d = r["counts"], r["design"]
     what = "base against itself (A/A)" if r["mode"] == "aa" else f"base {r['refs']['base'][:10]} vs PR {r['refs']['head'][:10]}"
     head = (f"**benchsane:** {c['slower']} slower, {c['faster']} faster, {c['no-detectable-difference'] + c['below-threshold']} "

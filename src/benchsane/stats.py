@@ -4,17 +4,19 @@ from __future__ import annotations
 import math
 import random
 import statistics as st
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 
-def summary(xs):
-    xs = list(xs)
-    med = st.median(xs)
-    return {"n": len(xs), "median": med, "mean": st.fmean(xs), "min": min(xs), "max": max(xs),
-            "mad": st.median(abs(x - med) for x in xs),
-            "cv": (st.stdev(xs) / st.fmean(xs)) if len(xs) > 1 and st.fmean(xs) else 0.0}
+def summary(xs: Iterable[float]) -> dict[str, float]:
+    vals = list(xs)
+    med = st.median(vals)
+    return {"n": len(vals), "median": med, "mean": st.fmean(vals), "min": min(vals), "max": max(vals),
+            "mad": st.median(abs(x - med) for x in vals),
+            "cv": (st.stdev(vals) / st.fmean(vals)) if len(vals) > 1 and st.fmean(vals) else 0.0}
 
 
-def _pct(sorted_xs, q):
+def _pct(sorted_xs: Sequence[float], q: float) -> float:
     i = q * (len(sorted_xs) - 1)
     lo, hi = int(math.floor(i)), int(math.ceil(i))
     return sorted_xs[lo] + (sorted_xs[hi] - sorted_xs[lo]) * (i - lo)
@@ -24,14 +26,14 @@ CI_METHODS = {"bootstrap": "percentile_bootstrap", "sign": "sign_test_exact"}
 CI_METHOD_KEYS = {v: k for k, v in CI_METHODS.items()}
 
 
-def sign_ci(xs, level=0.95):
+def sign_ci(xs: Iterable[float], level: float = 0.95) -> tuple[float, float, float]:
     """Exact distribution-free interval for the median of xs, from order statistics (sign-test inversion).
 
     Coverage is at least `level` for independent draws, with no assumption about the shape of the
     distribution. Returns (lo, hi, achieved_level); (-inf, inf, 1.0) when n is too small for `level`.
     """
-    xs = sorted(xs)
-    n = len(xs)
+    ordered = sorted(xs)
+    n = len(ordered)
     alpha = (1 - level) / 2
     cdf, k = 0.0, 0
     for j in range(n):
@@ -42,10 +44,11 @@ def sign_ci(xs, level=0.95):
         k = j + 1
     if k == 0:
         return -math.inf, math.inf, 1.0
-    return xs[k - 1], xs[n - k], 1 - 2 * cdf
+    return ordered[k - 1], ordered[n - k], 1 - 2 * cdf
 
 
-def ratio_ci(a, b, paired=False, level=0.95, resamples=5000, seed=1, method="bootstrap"):
+def ratio_ci(a: Sequence[float], b: Sequence[float], paired: bool = False, level: float = 0.95, resamples: int = 5000,
+             seed: int = 1, method: str = "bootstrap") -> dict[str, Any]:
     """Ratio b/a of medians (or median of pairwise ratios) with a CI.
 
     method "bootstrap" is a percentile bootstrap. method "sign" (paired only) is the exact order-statistic
@@ -77,7 +80,7 @@ def ratio_ci(a, b, paired=False, level=0.95, resamples=5000, seed=1, method="boo
             "method": "bootstrap"}
 
 
-def verdict(ci, min_effect=0.01):
+def verdict(ci: dict[str, Any], min_effect: float = 0.01) -> str:
     """Direction assumes lower is better (time)."""
     r, lo, hi = ci["ratio"], ci["lo"], ci["hi"]
     if lo <= 1 <= hi:
@@ -87,7 +90,7 @@ def verdict(ci, min_effect=0.01):
     return "faster" if r < 1 else "slower"
 
 
-def drift(xs):
+def drift(xs: Sequence[float]) -> float | None:
     """Relative change in median between the first and second half of a series."""
     if len(xs) < 8:
         return None
@@ -95,7 +98,7 @@ def drift(xs):
     return st.median(xs[mid:]) / st.median(xs[:mid]) - 1
 
 
-def wilson(successes, n, z=1.959963984540054):
+def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
     """Wilson score interval for a binomial proportion. Returns (lo, hi); (0, 1) when n is 0."""
     if n == 0:
         return 0.0, 1.0
