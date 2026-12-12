@@ -15,6 +15,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `tests/test_crosscheck_reference.py`: the sign-test p-values, sign-test intervals, Holm adjustment and minimum block count are checked against SciPy's exact binomial test and quantiles, Holm's 1979 sequential procedure, and a coverage simulation. SciPy joins the `dev` extra.
 - A test that every pinned version (server.json, plugin, docs, CI templates) matches the package version.
 
+### Changed
+- The release workflow attests provenance and the SBOM with `actions/attest`, replacing the deprecated `actions/attest-build-provenance` and `actions/attest-sbom`. `scripts/sync-github.sh` copies reviewed workflow files from `docs/maintainers/` into `.github/`.
+
 ## 0.2.0 - 2026-12-12
 
 The first release published to PyPI. The `v0.1.0` tag (2026-11-24) marked the knowledge base, `doctor` and `ab`, and was never uploaded, so this release takes the next minor version rather than reuse a tag.
