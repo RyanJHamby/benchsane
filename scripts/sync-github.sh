@@ -13,6 +13,14 @@ BRANCH="maint/sync-github"
 # source in docs/maintainers  ->  destination in .github
 PAIRS=(
   "docs/maintainers/release.workflow.yml:.github/workflows/release.yml"
+  "docs/maintainers/selfbench.workflow.yml:.github/workflows/selfbench.yml"
+  "docs/maintainers/scorecard.workflow.yml:.github/workflows/scorecard.yml"
+  "docs/maintainers/zizmor.workflow.yml:.github/workflows/zizmor.yml"
+  "docs/calibration/calibrate.workflow.yml:.github/workflows/calibrate.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/bug-report.yml:.github/ISSUE_TEMPLATE/bug-report.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/false-alarm.yml:.github/ISSUE_TEMPLATE/false-alarm.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/feature.yml:.github/ISSUE_TEMPLATE/feature.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/config.yml:.github/ISSUE_TEMPLATE/config.yml"
 )
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -38,7 +46,7 @@ for pair in "${PAIRS[@]}"; do
   if cmp -s "$src" "$dst" 2>/dev/null; then
     echo "up to date: $dst"
   else
-    cp "$src" "$dst"; git add "$dst"; changed+=("$dst"); echo "updated:    $dst"
+    mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; git add "$dst"; changed+=("$dst"); echo "updated:    $dst"
   fi
 done
 

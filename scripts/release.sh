@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Tag a release, let the release workflow build, attest and publish it, and approve the PyPI step from here.
 #
-#   bash scripts/release.sh 0.2.0
+#   bash scripts/release.sh 0.3.0            # a release
+#   bash scripts/release.sh 0.3.1rc1         # a release candidate: PyPI pre-release, GitHub pre-release, floating tags untouched
+#   bash scripts/release.sh --point 0.2.0    # roll the floating Action tags (v0, v0.2) back or forward to an existing release
 #
 # Checks first: clean main, up to date, version in src/benchsane/__init__.py matches, CHANGELOG has the section,
-# the release workflow is on main. Then: signed tag vX.Y.Z, moves the floating v<major> tag for the Action,
-# waits for the workflow to reach the "pypi" environment, and approves it (you are the required reviewer).
+# the release workflow is on main, and every check on main's HEAD passed (SKIP_CI_CHECK=1 skips that).
+# Then: signed tag vX.Y.Z, waits for the workflow to reach the "pypi" environment, approves it (you are the
+# required reviewer), and only after PyPI and the GitHub release succeed moves the floating v<major> and
+# v<major>.<minor> tags that Action users pin to. A failed release never reaches @v0 users.
 set -euo pipefail
 
 REPO="RyanJHamby/benchsane"
@@ -13,14 +17,46 @@ V="${1:-}"
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
-[[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: bash scripts/release.sh X.Y.Z"
 for tool in git gh python3; do command -v "$tool" >/dev/null || die "$tool is not installed"; done
+
+# Move v<major> and v<major>.<minor> to the release tag v$1 (signed, force-pushed).
+point_floating() {
+  local v="$1" major="v${1%%.*}" minor
+  minor="v$(echo "$1" | cut -d. -f1-2)"
+  git fetch -q origin "refs/tags/v$v:refs/tags/v$v"
+  for t in "$major" "$minor"; do
+    git tag -f -s "$t" -m "$t -> $v" "v$v^{}"
+    git push -q -f origin "$t"
+  done
+  echo "floating tags $major and $minor now point at v$v"
+}
+
+if [ "$V" = "--point" ]; then
+  [[ "${2:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: bash scripts/release.sh --point X.Y.Z"
+  point_floating "$2"; exit 0
+fi
+[[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] || die "usage: bash scripts/release.sh X.Y.Z (or X.Y.ZrcN)"
+pre=0; [[ "$V" =~ (a|b|rc)[0-9]+$ ]] && pre=1
+finish() {
+  if [ "$pre" = 1 ]; then
+    say "Released pre-release $V: pip install --pre benchsane==$V. Floating tags unchanged."
+  else
+    point_floating "$V"
+    say "Released: https://pypi.org/project/benchsane/$V/"
+  fi
+}
 [ -z "$(git status --porcelain)" ] || die "uncommitted changes"
 git switch -q main && git pull -q --ff-only origin main
 pkg=$(python3 -c 'import re;print(re.search(r"__version__ = \"(.+?)\"", open("src/benchsane/__init__.py").read()).group(1))')
 [ "$pkg" = "$V" ] || die "package version is $pkg, not $V; merge the version bump first"
 grep -Eq "^## \[?$V\]?" CHANGELOG.md || die "CHANGELOG.md has no '## $V' section"
 [ -f .github/workflows/release.yml ] || die "no .github/workflows/release.yml on main; run scripts/maintainer-setup.sh first"
+if [ "${SKIP_CI_CHECK:-0}" != 1 ]; then
+  bad=$(gh api "repos/$REPO/commits/$(git rev-parse HEAD)/check-runs?per_page=100" \
+        --jq '[.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | map("\(.name): \(.status)/\(.conclusion)") | .[]')
+  [ -z "$bad" ] || die "checks on main's HEAD aren't all green (wait, or SKIP_CI_CHECK=1):
+$bad"
+fi
 
 # Re-running after a failure resumes: if v$V already points at HEAD on origin, skip tagging and follow its newest run.
 remote_sha=$(git ls-remote origin "refs/tags/v$V^{}" | cut -f1)
@@ -33,10 +69,7 @@ if [ -z "$remote_sha" ]; then
   say "Signed tag v$V"
   git tag -s "v$V" -m "benchsane $V"
   git push -q origin "v$V"
-  major="v${V%%.*}"
-  git tag -f -s "$major" -m "$major -> $V" "v$V^{}"
-  git push -q -f origin "$major"
-  echo "pushed v$V and moved $major"
+  echo "pushed v$V (floating tags move after the release succeeds)"
 else
   say "Tag v$V is already on origin at main; resuming its release run"
 fi
@@ -55,7 +88,7 @@ for _ in $(seq 90); do
   status=$(gh api "repos/$REPO/actions/runs/$run" --jq .status)
   if [ "$status" = completed ]; then
     concl=$(gh api "repos/$REPO/actions/runs/$run" --jq .conclusion)
-    [ "$concl" = success ] && { say "Already released: https://pypi.org/project/benchsane/$V/"; exit 0; }
+    [ "$concl" = success ] && { finish; exit 0; }
     die "the run finished before reaching the pypi step: $concl (logs: gh run view $run --repo $REPO --log-failed)"
   fi
   env_id=$(gh api "repos/$REPO/actions/runs/$run/pending_deployments" --jq '.[] | select(.environment.name=="pypi") | .environment.id')
@@ -68,4 +101,5 @@ read -r -p "Build and attestations passed. Publish benchsane $V to PyPI now? [y/
 gh api -X POST "repos/$REPO/actions/runs/$run/pending_deployments" \
   -F "environment_ids[]=$env_id" -f state=approved -f comment="release $V" >/dev/null
 echo "approved; publishing"
-gh run watch "$run" --repo "$REPO" --exit-status && say "Released: https://pypi.org/project/benchsane/$V/"
+gh run watch "$run" --repo "$REPO" --exit-status
+finish

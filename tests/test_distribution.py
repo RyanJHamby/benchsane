@@ -41,3 +41,8 @@ def test_pinned_versions_in_docs_and_ci_templates() -> None:
         found = {a or b for a, b in pin.findall((ROOT / f).read_text())}
         assert found, f"{f} pins no version"
         assert found == {V}, f"{f} pins {found}, package is {V}"
+
+
+def test_citation_version() -> None:
+    cff = (ROOT / "CITATION.cff").read_text()
+    assert re.search(r"^version: (\S+)$", cff, re.M).group(1) == V  # type: ignore[union-attr]
