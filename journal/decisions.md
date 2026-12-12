@@ -78,3 +78,23 @@ Ryan set a launch date of Dec 28; the dated plan is in the plan doc. First item:
 ## 2026-12-11 15:45 UTC (stacked on agent/sign-default)
 
 Built `benchsane plan`: resample measured A/A paired log-ratios, add the target effect, apply the sign interval, count slower calls. Before trusting it, I checked it against the planted trials of run 48699042389 at n=30, using each runner's measured effective effect. When each A/A trial was centred on its own median first, simulated power came out 3-7 points too high (ubuntu-latest 88.6% vs 85.6% measured, arm 94.0% vs 90.1%, macOS 43.6% vs 39.9%). Pooling and centring once was closer: 87.8%, 92.1% and 40.9%, still 1-2 points high. Resampling within whole trials came out too low (79.7%, 83.6%). I shipped the pooled version. Plans can still be slightly optimistic, so treat the answer as a minimum. Power isn't monotone in n because the sign interval moves in steps, so plan only accepts an n once the next grid point also meets the target. These are single re-analyses of one run, not pow captures, and the scripts weren't committed.
+
+## 2026-12-11 17:00 UTC (stacked on agent/plan)
+
+Claim extraction (`benchsane claims`, `benchsane/claims.py`): rule-based, built to be cautious. A sentence counts only when it says something got faster or slower. A magnitude is kept only when the sentence states one unambiguous value. Ranges, lower bounds ("over 600x"), lists of numbers, and percents on unnamed metrics all give a direction with no magnitude.
+
+Corpus: 320 sentences from public PR bodies found through GitHub search (see tests/data/README.md). I labelled them, and Ryan should spot-check them. I tuned on rows 0-199 (dev). Rows 200-319 (test) were labelled before I ran the extractor on them.
+
+Test-split result, scored once: precision 0.962, recall 0.735, direction correct 25/25, magnitude correct 3/4, plus one magnitude read where the label has none (a sentence giving two run results). That run showed `predict\w*` in the speculation filter matching "predictions". After fixing it: precision 0.964, recall 0.794. Dev after tuning: precision 1.00, recall 0.86.
+
+Most claims in the wild have no single number: 7 of 57 dev claims and 4 of 34 test claims do. So `check` must give direction-only verdicts for most claims and keep "smaller-than-claimed" for the minority. Only 3 dev claims say "slower", so slower-claim recall is barely tested. The pytest floors (dev P>=0.95 R>=0.82, test P>=0.90 R>=0.75) sit just under these numbers to catch regressions.
+
+## 2026-12-11 18:00 UTC (stacked on agent/claims)
+
+`benchsane check` is the core of the launch. It checks out base and head as detached worktrees in a temp dir, runs the same command in each through `ab` (which can now take a cwd per arm), and computes 95% and 99% sign intervals. `judge()` applies the verdict table from the plan doc. One choice the plan left open: `supported` also needs the claimed size to be inside the 99% interval, so a "10x faster" claim backed by a measured 2x reads `smaller-than-claimed`, not `supported`.
+
+Verdicts against a claim are withheld (reported as inconclusive, with the withheld verdict named) unless the host is Linux or a calibration file shows FPR at 99% <= 1%. That follows the Dec 11 gate reading: both Linux runner types pass, macOS doesn't. A direction-only claim can never be `smaller-than-claimed` or `not-supported`, only supported, contradicted or inconclusive. The end-to-end test uses a temp repo whose head sleeps 20 ms against the base's 60 ms. That's a functional test, not a calibration.
+
+## 2026-12-11 19:00 UTC (agent/check)
+
+The end-to-end check test failed on the macOS CI cell: 60 vs 20 ms sleeps at 10 blocks came back `inconclusive`, so at least two pairs had flipped. The sign interval at n=10 needs 9 of 10 pairs in one direction. I widened the gap to 150 vs 10 ms at 12 blocks, rather than loosening the assertion. It fits the calibration reading that macOS runners are noisy.
