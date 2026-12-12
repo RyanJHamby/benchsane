@@ -95,6 +95,10 @@ Most claims in the wild have no single number: 7 of 57 dev claims and 4 of 34 te
 
 Verdicts against a claim are withheld (reported as inconclusive, with the withheld verdict named) unless the host is Linux or a calibration file shows FPR at 99% <= 1%. That follows the Dec 11 gate reading: both Linux runner types pass, macOS doesn't. A direction-only claim can never be `smaller-than-claimed` or `not-supported`, only supported, contradicted or inconclusive. The end-to-end test uses a temp repo whose head sleeps 20 ms against the base's 60 ms. That's a functional test, not a calibration.
 
+## 2026-12-11 18:40 UTC (stacked on agent/check)
+
+Action `mode: claim`. It writes to the job summary and an output file only. It doesn't post comments itself, so the Action never needs a write token. Posting is a documented step the repo owner adds on `pull_request`. The PR body is untrusted, so it goes event JSON -> file -> `benchsane claims`/`check --claim-from`, and never into a shell string. The test puts `$(touch /tmp/pwned)` in a body to check that. Agents can't edit `.github/`, so the example workflow lives in `docs/action/`. Ryan copies it to dogfood. tests/test_action.py runs the step script itself, read out of action.yml, against a temp repo.
+
 ## 2026-12-11 19:00 UTC (agent/check)
 
 The end-to-end check test failed on the macOS CI cell: 60 vs 20 ms sleeps at 10 blocks came back `inconclusive`, so at least two pairs had flipped. The sign interval at n=10 needs 9 of 10 pairs in one direction. I widened the gap to 150 vs 10 ms at 12 blocks, rather than loosening the assertion. It fits the calibration reading that macOS runners are noisy.
