@@ -32,7 +32,8 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
       - run: pip install -e '.[dev,mcp]'
-      - run: pytest -q -rs
+      - run: python -m mypy
+      - run: pytest -q -rs ${{ runner.os == 'Linux' && '--cov --cov-report=term' || '' }}
       - name: doctor runs and emits valid JSON (exit 0 or 1 is fine; a crash is not)
         shell: bash
         run: |
