@@ -2,31 +2,45 @@
 
 <!-- mcp-name: dev.ryanjhamby/benchsane -->
 
-**Your benchmark might be lying to you. Find out before you publish the number.**
+**Benchmark regressions in CI you can trust: run the PR and its base on the same runner, alternating, and flag only the changes that are real.**
 
-```console
-$ uvx benchsane doctor
-[WARN] linux.virt: Virtualized (kvm). Compare with interleaving and name the instance type on any number.
-       why: benchsane kb show virt.vm
-[info] linux.perf_access: perf_event_paranoid=2, but no hardware PMU is exposed: no cycle or cache counters.
-[info] linux.aslr: ASLR is full. Off suits chasing a tiny diff in one binary; on with many processes suits claims.
-[ok  ] linux.clocksource: Clock source is tsc.
-...
-Grade: caveated. Same-host comparisons are fine. Disclose the warnings on any number you quote.
+Benchmark alerts in CI usually compare the PR's numbers with numbers stored from an earlier job. On shared runners the earlier job often ran on a faster or slower machine, so a threshold either fires on noise or is set loose enough to miss real regressions. benchsane measures both commits in the same job instead, interleaved in random order, and gives each benchmark a verdict from an exact, distribution-free test, corrected for the size of the suite. [How the two approaches compare on GitHub's runners](docs/calibration/threshold-vs-paired.md).
+
+If you use github-action-benchmark, keep your `tool` and `output-file-path` and move the benchmark command into `run`:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- uses: RyanJHamby/benchsane@v0
+  with:
+    tool: go                          # cargo, go, benchmarkjs, pytest, googlecpp, catch2, custom*
+    output-file-path: output.txt
+    run: go test -bench . -run '^$' > output.txt
 ```
 
-Unrelated changes can move a benchmark: environment size, link order, turbo, a closed-loop load generator, one lucky process. benchsane catches what it can and explains the rest:
+The job summary gets one row per benchmark: base, PR, change, interval and verdict (slower, faster, or no real change). See [Coming from github-action-benchmark](docs/MIGRATING.md).
+
+**Trust:**
+- Every number can be re-checked. Outputs keep every raw value, the seed and the design, and verdicts recompute from them byte for byte.
+- [The method](docs/METHODOLOGY.md) is written down, with its assumptions and limits. False-alarm rates are [measured on real runners](docs/calibration/), not assumed.
+- Calibrate your own runner: `benchsane calibrate --tool go --run "..." --output output.txt` runs your suite against itself and reports the smallest change it can catch.
+- Standard library only, no network calls, no telemetry. It works air-gapped, on self-hosted and on-prem runners.
+- Versioned JSON schemas and a [stability policy](docs/STABILITY.md).
+
+Beyond CI, benchsane is a toolkit for measuring honestly:
 
 - **`doctor`** checks whether this machine is fit to measure on. It's read-only, and every finding links to an explanation.
 - **`ab`** compares two commands properly: fresh processes, randomized interleaving, paired analysis, and an A/A mode that measures your noise floor.
+- **`check`** tests a speed claim ("2x faster") against measurements on two git refs.
 - **`kb`** holds 110+ cards on what goes wrong across languages, compilers, kernels, CPUs, GPUs, clouds and workloads, usable offline.
 - **Agents** get the same knowledge as a Skill or a read-only MCP server, so your coding agent stops quoting numbers it shouldn't.
 
-It complements hyperfine, Google Benchmark, JMH, perf and Bencher rather than replacing them. It tells you which to use and how they can mislead you. See [what it builds on](docs/EXISTING-TOOLS.md).
+It complements hyperfine, Google Benchmark, JMH, perf, Bencher and CodSpeed rather than replacing them. See [what it builds on](docs/EXISTING-TOOLS.md).
 
 **Curious?** [Check whether your environment variables change a program's speed](examples/layout-bias).
 
-**Status: 0.1.0, early, tested on Linux.** Each card is `cited` (its main claim was checked against the linked sources) or `unverified` (a lead, written without a checked source). [Verifying a card is a great first contribution](CONTRIBUTING.md).
+**Status: 0.1.0, early. CI verdicts are calibrated on GitHub's Linux runners; macOS runners are too noisy for small changes.** Each card is `cited` (its main claim was checked against the linked sources) or `unverified` (a lead, written without a checked source). [Verifying a card is a great first contribution](CONTRIBUTING.md).
 
 ## Install
 
@@ -61,6 +75,12 @@ benchsane calibrate --out bench/cal/2026-11-03 --trials 50
 # Use the results elsewhere
 benchsane export bench/runs/2026-11-03-new/samples.json --to csv        # Also: bmf, github-benchmark, claim, evidence
 
+# Run a benchmark suite on base and PR, interleaved, with a verdict per benchmark
+benchsane bench --tool pytest --run "pytest bench/ --benchmark-json=out.json" --output out.json --base origin/main
+
+# What can this suite detect on this machine? Runs it against itself
+benchsane calibrate --tool pytest --run "pytest bench/ --benchmark-json=out.json" --output out.json
+
 # Check a speed claim against two git refs (see docs/CHECK.md)
 benchsane check --base origin/main --cmd './bench_new' --claim "2x faster"
 
@@ -94,21 +114,11 @@ benchsane install-skill --dir .agents/skills
 
 ## In CI
 
-Check the speed claim in each pull request's description by running your benchmark on the PR's base and head commits:
+**Benchmark suites** (the drop-in mode above). Options: `setup` (e.g. a build, run once per commit), `runs`, `max-minutes`, `fail-on-regression` (or `fail-on-alert`), `min-effect`, and `aa: "true"` to measure the suite against itself. Outputs: `slower`, `faster`, `report`, `json`. Full workflow: [docs/action/bench.workflow.yml](docs/action/bench.workflow.yml). Run time is about two suite runs per round, plus one warm-up round. [MIGRATING.md](docs/MIGRATING.md) explains how many rounds and why.
 
-```yaml
-- uses: actions/checkout@v4
-  with:
-    fetch-depth: 0
-- uses: RyanJHamby/benchsane@v0
-  with:
-    mode: claim
-    command: python bench/run.py
-```
+**Speed claims in PR descriptions.** `mode: claim` runs a command on the PR's base and head and judges the claim. See [docs/action/claim.workflow.yml](docs/action/claim.workflow.yml) and [docs/CHECK.md](docs/CHECK.md).
 
-The verdict and an evidence block go to the job summary, and the `report` output points to them as Markdown if you want to post a comment. A full workflow is in [docs/action/claim.workflow.yml](docs/action/claim.workflow.yml), and the verdicts are explained in [docs/CHECK.md](docs/CHECK.md). Run it on Linux runners: verdicts against a claim are withheld elsewhere.
-
-Or compare two result files you already have:
+**Two result files you already have:**
 
 ```yaml
 - uses: RyanJHamby/benchsane@v0
@@ -118,7 +128,7 @@ Or compare two result files you already have:
     fail-on-regression: true
 ```
 
-This adds the verdict and the runner's doctor report to the job summary. Shared CI runners are noisy, so [read about the trade-offs](src/benchsane/kb/virtualization.md) first, and use [Bencher](https://github.com/bencherdev/bencher) or [CodSpeed](https://codspeed.io) for history.
+The Action never needs a write token. Other CI systems run the same commands (`benchsane bench ...`); GitLab and Jenkins examples are coming. For history and dashboards, pair it with [Bencher](https://github.com/bencherdev/bencher) or [CodSpeed](https://codspeed.io).
 
 ## Using it inside a company
 
@@ -126,6 +136,10 @@ See [docs/USING-AT-WORK.md](docs/USING-AT-WORK.md). In short: pin a tag, keep re
 
 ## Docs
 
+- [Methodology](docs/METHODOLOGY.md): exactly how verdicts are computed, the assumptions and the limits
+- [Coming from github-action-benchmark](docs/MIGRATING.md)
+- [Calibration](docs/calibration/): measured false-alarm rates and power on GitHub runners
+- [Stability](docs/STABILITY.md): what is versioned and how it can change
 - [The framework](docs/FRAMEWORK.md): the measurement loop and the full configuration matrix
 - [Output formats](docs/OUTPUT-FORMATS.md): schemas, metric names, units and exports
 - [Existing tools](docs/EXISTING-TOOLS.md): what to adopt rather than rebuild
@@ -137,7 +151,7 @@ The most useful contribution is a correction with a source. See [CONTRIBUTING.md
 
 ## How this was built
 
-Claude (Anthropic) drafted the code, cards and docs from Ryan Hamby's prompt on 2026-11-03, and the tests were run in a Linux VM. A separate Claude agent then fact-checked the cards against web sources, and its corrections were applied. Most cards remain `unverified`. No human expert has reviewed them yet, so corrections are very welcome. The project has only been run on Linux so far. No performance numbers are claimed.
+Claude (Anthropic) drafted the code, cards and docs from Ryan Hamby's prompt on 2026-11-03, and the tests were run in a Linux VM. A separate Claude agent then fact-checked the cards against web sources, and its corrections were applied. Most cards remain `unverified`. No human expert has reviewed them yet, so corrections are very welcome. In December 2026, Claude agents built the CI features (`bench`, `check`, `calibrate` and the Action) under Ryan's direction. Agent changes go through pull requests that Ryan reviews and merges. Calibration ran on GitHub-hosted runners, and the raw data and analysis scripts are linked from [docs/calibration/](docs/calibration/). This README claims no performance numbers.
 
 ## License
 

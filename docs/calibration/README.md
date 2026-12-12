@@ -17,6 +17,8 @@ benchsane calibrate --rescore cal/2026-12-10-laptop/calibration.json --levels 0.
 benchsane calibrate --rescore cal/2026-12-10-laptop/calibration.json --ci-method sign
 ```
 
+Results so far: the [methodology page](../METHODOLOGY.md#6-calibration-measured-not-assumed) has the GitHub-runner false-alarm and power table, and [threshold-vs-paired.md](threshold-vs-paired.md) compares a threshold against a stored value with paired runs, on the same raw data.
+
 ## Why it exists
 
 A speed-claim checker is only useful if it almost never calls a real speedup fake. Calibration is how that rate gets measured and published per runner type, rather than asserted.
