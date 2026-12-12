@@ -153,3 +153,7 @@ While preparing the release notes I found that a `v0.1.0` tag and GitHub release
 ## 2026-12-12 (agent/hermetic-git-tests)
 
 Ryan's run of maintainer-setup.sh hung for over 20 minutes on the local pytest step on his Mac. Cause: the tests build throwaway repos and run `git tag base`, and they inherited his global git config. With tag signing on (and an SSH or 1Password signing agent), git waited on a prompt nobody could see, because the test captures output. I reproduced it here by pointing GIT_CONFIG_GLOBAL at a config with tag.gpgSign and commit.gpgSign set. tests/conftest.py now gives every test an empty global config (and no system config, no terminal prompt, a no-op editor). Under that same hostile config, the full suite passes: 191. The script also shows pytest output now instead of piping it through `tail`, and SKIP_LOCAL_TESTS=1 skips the local run.
+
+## 2026-12-12 (agent/coverage-linux-only)
+
+On Ryan's Mac the suite passed (191) but coverage was 78.4%, against 83% on Linux. Nothing is missing on macOS. doctor.py (33% there) and capture.py read /proc, /sys and Linux tools, so those branches can't run on a Mac. The 82 floor was measured on Linux. The setup script would also have added `--cov` to every CI cell, including macOS, which would have turned CI red. Now the floor applies on Linux only, in CI (`${{ runner.os == 'Linux' && '--cov ...' }}`) and in the local check (`uname -s`). The test run itself is the same everywhere. I didn't lower the floor.

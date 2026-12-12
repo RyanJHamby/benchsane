@@ -5,7 +5,7 @@
 #
 # It is safe to re-run: each step checks whether it is already done.
 #   1. Copies docs/maintainers/release.workflow.yml to .github/workflows/release.yml
-#   2. Adds the strict type check and coverage floor to CI
+#   2. Adds the strict type check to CI, and the coverage floor on the Linux cells
 #   3. Refreshes uv.lock for the new dev dependencies
 #   4. Runs the type check and the tests locally (SKIP_LOCAL_TESTS=1 skips the tests), then opens a PR and merges it (admin)
 #   5. Creates the "pypi" deployment environment: your approval required, only v* tags
@@ -55,7 +55,10 @@ s = open(p).read()
 old = "      - run: pytest -q -rs\n"
 if old not in s:
     raise SystemExit("ci.yml no longer has the expected 'pytest -q -rs' step; add the gates by hand (docs/maintainers/ci-quality.snippet.yml)")
-s = s.replace(old, "      - run: python -m mypy\n      - run: pytest -q -rs --cov --cov-report=term\n", 1)
+# Coverage is measured and enforced on the Linux cells only: doctor/capture have Linux-only code paths, so the
+# same suite covers less on macOS (78% vs 83% on 2026-12-12) without any test being missing.
+s = s.replace(old, "      - run: python -m mypy\n"
+                   "      - run: pytest -q -rs ${{ runner.os == 'Linux' && '--cov --cov-report=term' || '' }}\n", 1)
 open(p, "w").write(s)
 PY
   changed=1
@@ -72,7 +75,10 @@ if [ "$changed" = 1 ]; then
     echo "SKIP_LOCAL_TESTS=1: skipping the local test run (CI runs the same suite on every push)"
   else
     echo "about 2 minutes; set SKIP_LOCAL_TESTS=1 to skip"
-    uv run --quiet --extra dev --extra mcp pytest -q -rs --cov --cov-report=term
+    # The coverage floor is enforced in CI on Linux, where it was measured; here only the tests must pass.
+    cov=()
+    [ "$(uname -s)" = Linux ] && cov=(--cov --cov-report=term)
+    uv run --quiet --extra dev --extra mcp pytest -q -rs ${cov[@]+"${cov[@]}"}  # bash 3.2-safe empty array
   fi
 
   say "Committing and opening the PR"
