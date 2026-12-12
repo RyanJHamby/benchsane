@@ -11,6 +11,20 @@ Please report privately through GitHub's "Report a vulnerability" (private secur
 - `ab` executes the commands you give it, as you. Only pass commands you trust.
 - Results can reveal hardware and workload details. See "privacy" in `docs/OUTPUT-FORMATS.md` before sharing them.
 
+## Supply chain
+
+- No runtime dependencies: the core package uses only the Python standard library.
+- From 0.1.0, releases are built once in CI from a signed tag. Each wheel and sdist carries a SLSA build provenance attestation and an attested CycloneDX SBOM. Files go to PyPI by Trusted Publishing, so no long-lived upload token exists. Each upload also carries PEP 740 attestations.
+- The workflow's third-party actions are pinned to full commit SHAs.
+
+Verify a downloaded file came from this repository's release workflow:
+
+```bash
+gh attestation verify benchsane-<version>-py3-none-any.whl --repo RyanJHamby/benchsane
+```
+
+For air-gapped installs, download the wheel and verify it on a connected machine, then copy it in. benchsane needs no network access at run time.
+
 ## In scope
 
 Anything that makes the tool read more than it documents, write outside its output directory, leak secrets into outputs, execute something the user didn't ask for, or make a pinned install unsafe.
