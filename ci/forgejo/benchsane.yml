@@ -9,7 +9,7 @@ jobs:
       - uses: https://code.forgejo.org/actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: python3 -m pip install --quiet benchsane==0.2.0
+      - run: python3 -m pip install --quiet benchsane==0.2.1
       - run: |
           benchsane bench \
             --tool go \

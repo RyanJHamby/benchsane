@@ -46,7 +46,7 @@ It complements hyperfine, Google Benchmark, JMH, perf, Bencher and CodSpeed rath
 
 **Curious?** [Check whether your environment variables change a program's speed](examples/layout-bias).
 
-**Status: 0.2.0, early. CI verdicts are calibrated on GitHub's Linux runners; macOS runners are too noisy for small changes.** Each card is `cited` (its main claim was checked against the linked sources) or `unverified` (a lead, written without a checked source). [Verifying a card is a great first contribution](CONTRIBUTING.md).
+**Status: 0.2.1, early. CI verdicts are calibrated on GitHub's Linux runners; macOS runners are too noisy for small changes.** Each card is `cited` (its main claim was checked against the linked sources) or `unverified` (a lead, written without a checked source). [Verifying a card is a great first contribution](CONTRIBUTING.md).
 
 ## Try it in a minute
 
@@ -63,7 +63,7 @@ uvx benchsane doctor                    # is this machine fit to measure on?
 ```bash
 uvx benchsane doctor                 # Run with no install
 pipx install benchsane               # Or install it
-uvx benchsane@0.2.0 doctor           # Or pin it, as you should in shared tooling
+uvx benchsane@0.2.1 doctor           # Or pin it, as you should in shared tooling
 ```
 
 The core uses only the Python 3.10+ standard library, makes no network calls and sends no telemetry.
@@ -120,7 +120,7 @@ benchsane gives coding agents a Skill (how to measure, when not to quote a numbe
 **Codex:**
 
 ```bash
-codex mcp add benchsane -- uvx --python 3.12 --from "benchsane[mcp]==0.2.0" benchsane-mcp
+codex mcp add benchsane -- uvx --python 3.12 --from "benchsane[mcp]==0.2.1" benchsane-mcp
 benchsane install-skill --dir .agents/skills      # the Skill, for agents that read .agents/skills
 ```
 
@@ -131,7 +131,7 @@ benchsane install-skill --dir .agents/skills      # the Skill, for agents that r
   "mcpServers": {
     "benchsane": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.2.0", "benchsane-mcp"]
+      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.2.1", "benchsane-mcp"]
     }
   }
 }

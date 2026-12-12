@@ -4,6 +4,10 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-12
+
+A fix and distribution release: nothing changes in the CLI, the Action's inputs or the JSON schemas.
+
 ### Fixed
 - `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
 
