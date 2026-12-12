@@ -70,3 +70,7 @@ Tried an exact sign-test interval for the median paired log-ratio (order statist
 Gate reading with the sign interval: both Linux runner types meet "FPR at 99% <= 1%" (Wilson upper bounds 0.6% and 1.2%; arm's bound straddles the gate) and "planted 5% detected >= 80% at n=30" at the 95% level. macOS still fails power. The price is power at 99%, so the plan's split fits: claim support ("faster", "slower") at 95%, the accusing verdicts ("not-supported", "contradicted") at 99%.
 
 Added the sign interval as an opt-in method (calibrate --ci-method sign, ratio_ci method="sign"); ab and evidence blocks still use the bootstrap. Proposed next: make sign the default for ab's paired comparison and record the method in evidence blocks, Linux-only claim verdicts, then claims.py. Not decided yet; Ryan to review.
+
+## 2026-12-11 15:00 UTC (stacked on agent/sign-interval)
+
+Ryan set a launch date of Dec 28; the dated plan is in the plan doc. First item: `ab` now defaults to the sign-test interval, based on the pooled re-score above. I kept the bootstrap for unpaired `compare`, because the sign test needs pairs. Below 6 blocks a 95% sign interval doesn't exist, so `ab` reports the min-to-max range with its real coverage (87.5% at 4 blocks) and a warning, rather than an infinite interval that JSON can't hold. Evidence blocks already carried `ci.method`; verify now recomputes with whichever method the block names. The Linux-only rule for claim verdicts goes into `benchsane check`, which doesn't exist yet.

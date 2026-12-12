@@ -10,6 +10,7 @@ import datetime as dt
 import io
 
 from . import __version__
+from .stats import CI_METHODS
 
 SCHEMA_RESULT = "benchsane.result/v1"
 SCHEMA_COMPARISON = "benchsane.comparison/v1"
@@ -52,7 +53,7 @@ def comparison_record(ci, verdict, n_baseline, n_candidate, min_effect, metric=P
         "statistic": "median_of_paired_ratios" if ci["paired"] else "ratio_of_medians",
         "ratio": ci["ratio"],
         "change_percent": (ci["ratio"] - 1) * 100,
-        "ci": {"level": ci["level"], "method": "percentile_bootstrap", "ratio_lower": ci["lo"], "ratio_upper": ci["hi"],
+        "ci": {"level": ci["level"], "method": CI_METHODS[ci.get("method", "bootstrap")], "ratio_lower": ci["lo"], "ratio_upper": ci["hi"],
                "change_percent_lower": (ci["lo"] - 1) * 100, "change_percent_upper": (ci["hi"] - 1) * 100},
         "n_baseline": n_baseline,
         "n_candidate": n_candidate,

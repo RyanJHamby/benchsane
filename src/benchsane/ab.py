@@ -39,20 +39,20 @@ def _run_once(cmd, shell, env):
 
 
 def run_ab(cmd_a, cmd_b=None, runs=30, warmup=2, seed=None, out=None, shell=False, env_pad=False, cpus=None,
-           min_effect=0.01, redact=False, progress=None):
+           min_effect=0.01, redact=False, progress=None, ci_method="sign"):
     if not cpus:
-        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress)
+        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method)
     if not hasattr(os, "sched_setaffinity"):
         raise RuntimeError("--cpus isn't supported on this platform")
     original = os.sched_getaffinity(0)
     os.sched_setaffinity(0, cpus)
     try:
-        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress)
+        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method)
     finally:
         os.sched_setaffinity(0, original)
 
 
-def _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress):
+def _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method):
     if not hasattr(os, "wait4"):
         raise RuntimeError("benchsane ab is not supported on this platform (needs os.wait4)")
     aa = cmd_b is None
@@ -93,12 +93,12 @@ def _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_eff
     wall = formats.PRIMARY_METRIC
     a = [s[wall] for s in samples[names[0]]]
     b = [s[wall] for s in samples[names[1]]]
-    ci = ratio_ci(a, b, paired=True)
+    ci = ratio_ci(a, b, paired=True, method=ci_method)
     comparison = formats.comparison_record(ci, verdict(ci, min_effect), len(a), len(b), min_effect)
     throttle = throttle_total() - throttle_before
     result = {
         "schema": formats.SCHEMA_RESULT, "tool": formats.tool(), "created_at": formats.now(), "mode": "aa" if aa else "ab",
-        "design": {"type": "randomized_blocks", "blocks": runs, "warmup_rounds": warmup, "seed": seed, "env_pad": env_pad,
+        "design": {"type": "randomized_blocks", "ci_method": ci_method, "blocks": runs, "warmup_rounds": warmup, "seed": seed, "env_pad": env_pad,
                    "cpus": sorted(cpus) if cpus else None},
         "arms": {"baseline": names[0], "candidate": names[1]},
         "commands": {names[0]: "<redacted>" if redact else cmd_a, names[1]: "<redacted>" if redact else cmd_b},
@@ -125,6 +125,9 @@ def _warnings(a, b, runs, names, samples, throttle, env, aa, ci):
     w = []
     if runs < 10:
         w.append(f"Only {runs} blocks. Treat this as a smoke test; use 30+ for a claim.")
+    if ci.get("achieved_level", 1) < ci["level"]:
+        w.append(f"{runs} blocks can't reach a {round(ci['level'] * 100)}% sign-test interval; "
+                 f"the reported range covers only about {ci['achieved_level'] * 100:.0f}%.")
     if min(min(a), min(b)) < 0.005:
         w.append("Runs under 5 ms are dominated by process startup. Use an in-process harness. See startup.cold.")
     for n in names:
