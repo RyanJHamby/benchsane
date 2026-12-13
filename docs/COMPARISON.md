@@ -1,7 +1,7 @@
 # benchsane compared with other benchmark regression tools
 
 Short answers to "which tool should I use to catch performance regressions in CI?". Each row describes
-what the tool's own documentation says it does, as of December 2026. Corrections with a source are welcome.
+what the tool's own documentation says it does, as of December 2026. Corrections with a source are welcome. Last checked 2026-12-13.
 
 | | benchsane | github-action-benchmark | Bencher | CodSpeed |
 |---|---|---|---|---|
@@ -13,25 +13,53 @@ what the tool's own documentation says it does, as of December 2026. Corrections
 | Keeps history and dashboards | No | Yes (charts on GitHub Pages) | Yes | Yes |
 | Reads `cargo`, `go`, `pytest`, `benchmarkjs`, `googlecpp`, `catch2`, custom JSON | Yes, same `tool` names as github-action-benchmark | Yes | Yes, through adapters | Through its own language integrations |
 
-Also worth knowing: [cbdr](https://github.com/asayers/cbdr) by asayers takes the same paired approach (it
-samples two builds alternately and estimates the difference in means) and its README is an excellent
-explanation of why comparing against a stored run fails. benchsane differs in the test (exact sign test on
-medians, no normality assumption), the suite-wide correction, the github-action-benchmark formats and Action,
-and the machine-state checks.
+## Same-job comparison isn't new
+
+Measuring the base and the PR side by side on one machine is an old idea, and several tools already do it.
+benchsane builds on them:
+
+- **[asv continuous](https://asv.readthedocs.io/)** (airspeed velocity, Python) runs two commits in the same job,
+  interleaved. Quansight [measured it on GitHub Actions in August 2021](https://labs.quansight.org/blog/github-actions-benchmarks)
+  and found 3.7% false positives (4 of 108) with asv's default interleaved passes, against 10 to 12.5% without
+  interleaving. That post is the clearest early evidence that pairing works on hosted runners.
+- **[cbdr](https://github.com/asayers/cbdr)** samples two builds alternately and estimates the difference in means. Its
+  README explains well why comparing against a stored run fails.
+- **[tango](https://docs.rs/crate/tango-bench/latest)** (Rust) runs the baseline and candidate functions interleaved in one
+  process ("paired benchmarking").
+- **[perfgate](https://docs.rs/perfgate-app)** has a paired mode that alternates baseline and candidate commands and
+  tests the differences (a Welch t-test, per its source comments).
+- **[zenbench](https://docs.rs/crate/zenbench)** (Rust) shuffles benchmarks within each round and compares paired
+  round differences with a bootstrap interval and a Wilcoxon signed-rank test; it has a self-compare mode for CI.
+- **[openpgpjs/github-action-pull-request-benchmark](https://github.com/openpgpjs/github-action-pull-request-benchmark)**,
+  a fork of github-action-benchmark, compares the PR with its base measured in the same workflow, using a ratio
+  threshold.
+- **[benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat)** (Go) compares two sets of runs with a
+  Mann-Whitney test; it doesn't run anything itself.
+- **Instruction counting** ([iai-callgrind](https://crates.io/crates/iai-callgrind), CodSpeed's CPU simulation)
+  avoids wall-clock noise altogether, at the cost of not seeing I/O, syscalls and real cache or thread effects.
+
+What benchsane adds, taken together: it is language-agnostic and reads github-action-benchmark's output formats and
+inputs; it decides with an exact, distribution-free sign test per benchmark and controls the false-alarm rate across
+the whole suite (Holm); it publishes calibration data from GitHub's runners with the raw data and scripts; it
+counterbalances run order and checks the machine (frequency, heat, throttling, VM steal, clock source) for
+interference; and it needs no server, account or network. If one of the tools above fits your stack, it may well be
+the better choice: tango and zenbench, for instance, measure inside one process with less overhead.
 
 ## When to use which
 
-- **You want PR checks that don't fire on runner noise, with nothing to host:** benchsane. It measures base and PR in the same job, so a faster or slower runner affects both sides equally. [Measured false-alarm and detection rates on GitHub runners](calibration/threshold-vs-paired.md).
+- **You want PR checks with a known false-alarm rate, with nothing to host:** benchsane. It measures base and PR in the same job, so a faster or slower runner affects both sides equally. The cost is CI time: about 22 suite runs per job at the defaults. [Measured false-alarm and detection rates on GitHub runners](calibration/threshold-vs-paired.md).
 - **You want long-term history and dashboards:** Bencher or CodSpeed, or github-action-benchmark's charts. benchsane doesn't store history; pair it with one of them.
 - **You need stable numbers for very small CPU-bound changes:** CodSpeed's CPU simulation doesn't depend on runner speed. It leaves out system calls, so I/O-heavy code is better measured by wall time.
-- **You already use github-action-benchmark:** keep your `tool` and `output-file-path` and switch the action. See [MIGRATING.md](MIGRATING.md). You can keep github-action-benchmark for the charts and use benchsane for the PR verdict.
+- **You already use github-action-benchmark:** keep your `tool` and `output-file-path`, move the benchmark command into `run`, and add `fetch-depth: 0`. benchsane keeps no history and posts no comments, and it doesn't read `jmh`, `benchmarkdotnet`, `julia` or `benchmarkluau` output yet. See [MIGRATING.md](MIGRATING.md). You can keep github-action-benchmark for the charts and use benchsane for the PR verdict.
 - **You're on GitLab, Jenkins, Forgejo or an air-gapped network:** benchsane is a standard-library Python CLI with no network calls; the CI step is `benchsane bench ...`. See [the CI guide](CI.md).
 
 ## Frequently asked
 
-**Why do threshold alerts fire on noise in GitHub Actions?** Hosted runners vary from job to job. In our calibration, two `ubuntu-latest` jobs differed 2.34x in loop speed, and a 110% threshold against another job's value fired on 32.6% of unchanged code. [Details](calibration/threshold-vs-paired.md).
+**Why do threshold alerts fire on noise in GitHub Actions?** Hosted runners vary from job to job. In our calibration, across 10 `ubuntu-latest` jobs the fastest ran the same loop 2.34x faster than the slowest, and a 110% threshold against another job's value fired on 32.6% of unchanged code. [Details](calibration/threshold-vs-paired.md).
 
-**How does benchsane avoid that?** It runs the base and the PR alternately in the same job, several times, and judges each benchmark on the paired differences. Shared slowdowns cancel out. With 10 paired runs it raised false alarms on 1.5% of unchanged benchmarks and caught 75.5% of real 10% slowdowns on the same runners.
+**How does benchsane avoid that?** It runs the base and the PR alternately in the same job, several times, and judges each benchmark on the paired differences. Shared slowdowns cancel out. With 10 paired runs it raised false alarms on 1.5% of unchanged benchmarks and caught 75.5% of real 10% slowdowns and 28.2% of real 5% slowdowns on the same runners. At 30 runs it caught all of the 10% slowdowns and 85.6% of the 5% ones. At a similar false-alarm rate (2.2%), github-action-benchmark's default 200% threshold caught 4.1% of the 10% slowdowns.
+
+**What does it cost?** CI time. Each round runs the suite once on each commit, so 10 rounds plus a warm-up round is about 22 suite runs per job. `max-minutes` caps it; running only a subset of benchmarks, or running on a label or nightly, keeps it affordable.
 
 **Is a benchmark regression a statistical question?** Yes: "is the PR slower, or did it run on a slower moment?". benchsane answers with an interval and a family-wise error rate across the whole suite. [Methodology](METHODOLOGY.md).
 
@@ -44,4 +72,7 @@ and the machine-state checks.
 - github-action-benchmark: [README](https://github.com/benchmark-action/github-action-benchmark) (`alert-threshold`, data branch).
 - Bencher: [Thresholds and alerts](https://bencher.dev/docs/explanation/thresholds), [self-hosting](https://bencher.dev/docs/).
 - cbdr: [README](https://github.com/asayers/cbdr).
+- asv on GitHub Actions: [Quansight Labs, Aug 2021](https://labs.quansight.org/blog/github-actions-benchmarks).
+- tango: [docs.rs](https://docs.rs/crate/tango-bench/latest); perfgate: [paired mode source](https://docs.rs/perfgate-app/0.15.0/src/perfgate_app/paired.rs.html); zenbench: [METHODOLOGY](https://docs.rs/crate/zenbench/0.1.0/source/METHODOLOGY.md).
+- openpgpjs action: [README](https://github.com/openpgpjs/github-action-pull-request-benchmark).
 - CodSpeed: [CPU simulation](https://codspeed.io/docs/instruments/cpu), [walltime and macro runners](https://codspeed.io/docs/instruments/walltime).

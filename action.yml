@@ -1,5 +1,5 @@
 name: benchsane
-description: Run your benchmark suite on the PR and its base, interleaved on one runner, and report only the changes that are real.
+description: Run your benchmark suite on the PR and its base, interleaved on one runner; flag changes past a fixed false-alarm rate.
 branding:
   icon: activity
   color: orange
