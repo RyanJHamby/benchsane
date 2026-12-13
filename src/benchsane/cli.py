@@ -15,6 +15,7 @@ from . import calibrate as calibrate_mod
 from . import check as check_mod
 from . import claims as claims_mod
 from . import plan as plan_mod
+from . import runrecord
 from . import capture as capture_mod
 from . import compare as compare_mod
 from . import doctor as doctor_mod
@@ -300,12 +301,17 @@ def _parse_cpus(spec):
 
 def cmd_bench(args):
     progress = _progress
+    if args.out and os.path.exists(os.path.join(args.out, "manifest.json")):
+        print(f"{args.out} already holds a run; choose a new directory.", file=sys.stderr)
+        return 2
+    log: list = []
 
     try:
         r = bench_mod.run_bench(args.tool, args.run, args.output, args.base, args.head, runs=args.runs, setup=args.setup,
                                 warmup=args.warmup, max_minutes=args.max_minutes, aa=args.aa, seed=args.seed,
                                 alpha=args.alpha, min_effect=args.min_effect, progress=progress,
-                                cpus=_parse_cpus(args.cpus) if args.cpus else None, timeout=args.timeout or None)
+                                cpus=_parse_cpus(args.cpus) if args.cpus else None, timeout=args.timeout or None,
+                                log=log if args.out else None)
     except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
         detail = getattr(e, "stderr", None) or ""
         print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
@@ -313,16 +319,30 @@ def cmd_bench(args):
     _end_progress()
     md = bench_mod.render(r)
     if args.out:
-        os.makedirs(args.out, exist_ok=True)
-        with open(os.path.join(args.out, "bench.json"), "w", encoding="utf-8") as f:
-            json.dump(r, f, indent=1)
-        with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as f:
-            f.write(md)
+        rid = runrecord.write(args.out, r, log, md)
+        md = md.rstrip("\n") + f"\n\nRun `{runrecord.short(rid)}`. Check it with `benchsane verify {args.out}`.\n"
     print(json.dumps(r, indent=1) if args.json else md)
     if not r["benchmarks"]:
         print("No benchmark appeared in every run; nothing to compare.", file=sys.stderr)
         return 1
     return 3 if args.fail_on_regression and r["counts"]["slower"] else 0
+
+
+def cmd_verify(args):
+    if not os.path.isdir(args.run_dir):
+        print(f"{args.run_dir} is not a directory", file=sys.stderr)
+        return 2
+    rep = runrecord.verify(args.run_dir)
+    if args.json:
+        print(json.dumps(rep, indent=1))
+    else:
+        for w in rep["warnings"]:
+            print(f"warning: {w}")
+        for p in rep["problems"]:
+            print(f"PROBLEM: {p}")
+        print(f"Run {rep['run_id']}: " + ("verified. Hashes, run id, raw outputs and verdicts all match."
+                                           if rep["ok"] else f"{len(rep['problems'])} problem(s)."))
+    return 0 if rep["ok"] else 1
 
 
 def cmd_claims(args):
@@ -561,8 +581,13 @@ def parser():
     vv.add_argument("--json", action="store_true")
     v.set_defaults(fn=cmd_evidence)
 
+    vr = sub.add_parser("verify", help="check a bench run directory: hashes, run id, raw outputs re-parsed, verdicts rescored")
+    vr.add_argument("run_dir", help="directory written by bench --out")
+    vr.add_argument("--json", action="store_true")
+    vr.set_defaults(fn=cmd_verify)
+
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check", "bench"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check", "bench", "run"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")
