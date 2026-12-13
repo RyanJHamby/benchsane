@@ -36,9 +36,9 @@ def test_claude_plugin() -> None:
 def test_pinned_versions_in_docs_and_ci_templates() -> None:
     files = ["README.md", "docs/CI.md", "ci/gitlab/README.md", "ci/gitlab/templates/benchsane.yml",
              "ci/jenkins/Jenkinsfile", "ci/forgejo/benchsane.yml"]
-    pin = re.compile(r"benchsane(?:\[mcp\])?(?:==|@)(\d+\.\d+\.\d+)|benchsane/benchsane@(\d+\.\d+\.\d+)")
+    pin = re.compile(r"benchsane(?:\[mcp\])?(?:==|@)(\d+\.\d+\.\d+)|benchsane/benchsane@(\d+\.\d+\.\d+)|--branch v(\d+\.\d+\.\d+)")
     for f in files:
-        found = {a or b for a, b in pin.findall((ROOT / f).read_text())}
+        found = {a or b or c for a, b, c in pin.findall((ROOT / f).read_text())}
         assert found, f"{f} pins no version"
         assert found == {V}, f"{f} pins {found}, package is {V}"
 
