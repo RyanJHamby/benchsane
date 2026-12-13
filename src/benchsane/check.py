@@ -95,7 +95,8 @@ def _claim_arg(claim: dict[str, Any]) -> str:
 
 
 @contextlib.contextmanager
-def worktrees(refs: dict[str, str], setup: str | None = None, repo: str = ".") -> Iterator[tuple[str, dict[str, str], dict[str, str]]]:
+def worktrees(refs: dict[str, str], setup: str | None = None, repo: str = ".",
+              env_for: Callable[[str], dict[str, str] | None] | None = None) -> Iterator[tuple[str, dict[str, str], dict[str, str]]]:
     """Check out each {name: ref} as a detached worktree in a temp dir; yields (repo_root, shas, dirs). Removed after."""
     root = _git(["rev-parse", "--show-toplevel"], cwd=repo)
     shas = {name: _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=root) for name, ref in refs.items()}
@@ -106,7 +107,8 @@ def worktrees(refs: dict[str, str], setup: str | None = None, repo: str = ".") -
                 dirs[name] = os.path.join(tmp, name)
                 _git(["worktree", "add", "--detach", "--quiet", dirs[name], sha], cwd=root)
                 if setup:
-                    subprocess.run(setup, shell=True, cwd=dirs[name], check=True, capture_output=True)
+                    subprocess.run(setup, shell=True, cwd=dirs[name], check=True, capture_output=True,
+                                   env=env_for(dirs[name]) if env_for else None)
             yield root, shas, dirs
         finally:
             for d in dirs.values():

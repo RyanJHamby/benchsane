@@ -100,13 +100,44 @@ def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: fl
     return out
 
 
+_PY_PROJECT = ("pyproject.toml", "setup.py", "setup.cfg")
+
+
+def python_src(cwd: str) -> str | None:
+    """`<cwd>/src` when cwd is a Python project with a src layout, else None.
+
+    In a src layout the package is importable only through an install. An editable install made in the main
+    checkout (`pip install -e .`, `uv sync`) keeps pointing at the main checkout, so a suite run from a base or
+    head worktree would import the main checkout's code on both arms and report no change, whatever changed.
+    """
+    src = os.path.join(cwd, "src")
+    if os.path.isdir(src) and any(os.path.isfile(os.path.join(cwd, f)) for f in _PY_PROJECT):
+        return src
+    return None
+
+
+def suite_env(cwd: str) -> dict[str, str] | None:
+    """Environment for setup and suite commands in a worktree: `src/` goes first on PYTHONPATH for src-layout
+    Python projects, so each arm imports its own code. PYTHONPATH entries come before site-packages and before
+    editable-install finders. None (inherit unchanged) for everything else."""
+    src = python_src(cwd)
+    if src is None:
+        return None
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join([src] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
+    return env
+
+
 def _run_suite(cmd: str, cwd: str, output: str, tool: str) -> list[dict[str, Any]]:
     path = os.path.join(cwd, output)
     if os.path.exists(path):
         os.remove(path)
-    p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, check=False)
+    env = suite_env(cwd)
+    p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, check=False, env=env)
     if p.returncode != 0:
-        raise RuntimeError(f"benchmark command exited {p.returncode} in {cwd}: {p.stderr[-500:]}")
+        hint = (" (benchsane put this checkout's src/ first on PYTHONPATH so each side imports its own code; "
+                "if the package needs a build, build it in each checkout with setup)") if env else ""
+        raise RuntimeError(f"benchmark command exited {p.returncode} in {cwd}{hint}: {p.stderr[-500:]}")
     if not os.path.exists(path):
         raise RuntimeError(f"benchmark command didn't write {output}")
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -137,7 +168,8 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     rows: dict[str, dict[str, Any]] = {}
     order_log: list[list[str]] = []
     target = runs
-    with worktrees(refs, setup, repo) as (_root, shas, dirs):
+    with worktrees(refs, setup, repo, env_for=suite_env) as (_root, shas, dirs):
+        python_src_used = any(python_src(d) is not None for d in dirs.values())
         for _ in range(warmup):
             for arm in ("base", "head"):
                 _run_suite(cmd, dirs[arm], output, tool)
@@ -209,7 +241,8 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         "refs": shas, "mode": "aa" if aa else "ab",
         "design": {"blocks": done, "warmup_rounds": warmup, "seed": seed, "alpha": alpha, "min_effect": min_effect,
                    "ci_method": "sign_test_exact", "correction": "holm", "max_minutes": max_minutes,
-                   "min_blocks": floor, "order": "counterbalanced_pairs", "cpus": _pinned},
+                   "min_blocks": floor, "order": "counterbalanced_pairs", "cpus": _pinned,
+                   "python_src_path": python_src_used},
         "machine": {"before": state_before, "after": state_after}, "order_effects": order_fx,
         "env": env,
         "host": {"os": (env.get("os") or {}).get("system"), "cpu": (env.get("cpu") or {}).get("model"), "grade": env.get("grade")},
@@ -343,7 +376,8 @@ def render(r: dict[str, Any]) -> str:
     method = (f"Exact sign-test intervals ({round((1 - d['alpha']) * 100)}%), Holm-corrected across {len(r['benchmarks'])} benchmarks; "
               f"changes under {d['min_effect'] * 100:g}% count as no real change. "
               f"{'Order counterbalanced in pairs. ' if d.get('order') == 'counterbalanced_pairs' else ''}"
-              f"{'Pinned to CPUs ' + ','.join(map(str, d['cpus'])) + '. ' if d.get('cpus') else ''}Host: {r['host'].get('cpu') or 'unknown CPU'}, "
+              f"{'Pinned to CPUs ' + ','.join(map(str, d['cpus'])) + '. ' if d.get('cpus') else ''}"
+              f"{'Each side imported its own src/ (put first on PYTHONPATH). ' if d.get('python_src_path') else ''}Host: {r['host'].get('cpu') or 'unknown CPU'}, "
               f"{r['host'].get('os') or ''}, grade {r['host'].get('grade')}.")
     lines += ["", method + " A verdict of no-detectable-difference means any change lies inside the interval shown, "
               "not that there is none; more runs narrow it.", ""]

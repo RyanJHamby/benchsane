@@ -32,7 +32,8 @@
     "ci_method": {"const": "sign_test_exact"},
     "correction": {"const": "holm"},
     "max_minutes": {"type": ["number", "null"]},
-    "min_blocks": {"type": "integer", "minimum": 2, "description": "fewest blocks at which a fully consistent change can pass Holm"}
+    "min_blocks": {"type": "integer", "minimum": 2, "description": "fewest blocks at which a fully consistent change can pass Holm"},
+    "python_src_path": {"type": "boolean", "description": "a src-layout Python project: each side ran with its own src/ first on PYTHONPATH"}
    }
   },
   "host": {"type": "object"},
