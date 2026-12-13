@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Run a repository's own benchmark suite on two git refs, interleaved, and say which changes are real.
 
 This is the drop-in upgrade path for github-action-benchmark users: the same `tool` names and output

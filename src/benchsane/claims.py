@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Find speed claims in free text (PR bodies, commit messages) so they can be checked.
 
 Rule-based and deliberately cautious: a sentence counts as a claim only when it says something got

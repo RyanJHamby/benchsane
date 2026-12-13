@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Evidence blocks: a small, versioned record of a speed comparison, meant to travel inside a PR.
 
 A block carries the numbers behind a claim, how they were measured, and how to rerun them. Tools can

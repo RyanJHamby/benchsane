@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Thin, read-only MCP server over stdio. It can't run commands or change the system."""
 from __future__ import annotations
 

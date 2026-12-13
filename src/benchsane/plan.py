@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Sample-size planning: how many randomized blocks a paired A/B needs to detect a given effect.
 
 The noise model is empirical. Paired log-ratios come from A/A data you already have (an `ab --aa`

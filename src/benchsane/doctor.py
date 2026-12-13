@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Read-only preflight checks. Nothing here changes system state."""
 from __future__ import annotations
 
