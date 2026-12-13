@@ -8,7 +8,7 @@ inputs:
     description: "auto (bench when tool is set, else compare), bench (run your suite on base and head), compare (two result files) or claim (check the PR's speed claim)"
     default: auto
   tool:
-    description: "bench mode: output format, same names as github-action-benchmark (cargo, go, benchmarkjs, pytest, googlecpp, catch2, customSmallerIsBetter, customBiggerIsBetter)"
+    description: "bench mode: output format: every github-action-benchmark name (cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, benchmarkluau, customSmallerIsBetter, customBiggerIsBetter), or hyperfine, pyperf, bmf, junit, csv. See docs/INPUT-FORMATS.md"
     default: ""
   output-file-path:
     description: "bench mode: file your benchmark command writes, relative to the repository root"
