@@ -276,3 +276,14 @@ def test_suite_env_only_for_src_layout_python_projects(tmp_path, monkeypatch):
 def test_flat_layout_design_flag_false(repo):
     r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=6, seed=1, repo=str(repo))
     assert r["design"]["python_src_path"] is False
+
+
+def test_quality_notes_group_when_many():
+    few = bench._quality_notes([("a", "base", 0.3)], [("b", 0.1)])
+    assert few[0].startswith("`a` is bimodal on the base side: its runs fall in two clusters 30% apart")
+    assert few[1].startswith("`b` drifted +10.0% from the first half")
+    many = bench._quality_notes([(f"m{i}", "head", 0.05 * (i + 1)) for i in range(5)],
+                                [(f"d{i}", (-1) ** i * 0.06 * (i + 1)) for i in range(4)])
+    assert len(many) == 2
+    assert many[0].startswith("5 benchmarks are bimodal") and many[0].index("`m4`") < many[0].index("`m0`")
+    assert many[1].startswith("4 benchmarks drifted") and "`d3` (-24.0%)" in many[1]
