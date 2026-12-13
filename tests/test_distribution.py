@@ -36,9 +36,9 @@ def test_claude_plugin() -> None:
 def test_pinned_versions_in_docs_and_ci_templates() -> None:
     files = ["README.md", "docs/CI.md", "ci/gitlab/README.md", "ci/gitlab/templates/benchsane.yml",
              "ci/jenkins/Jenkinsfile", "ci/forgejo/benchsane.yml"]
-    pin = re.compile(r"benchsane(?:\[mcp\])?(?:==|@)(\d+\.\d+\.\d+)|benchsane/benchsane@(\d+\.\d+\.\d+)")
+    pin = re.compile(r"benchsane(?:\[mcp\])?(?:==|@)(\d+\.\d+\.\d+)|benchsane/benchsane@(\d+\.\d+\.\d+)|--branch v(\d+\.\d+\.\d+)")
     for f in files:
-        found = {a or b for a, b in pin.findall((ROOT / f).read_text())}
+        found = {a or b or c for a, b, c in pin.findall((ROOT / f).read_text())}
         assert found, f"{f} pins no version"
         assert found == {V}, f"{f} pins {found}, package is {V}"
 
@@ -46,3 +46,26 @@ def test_pinned_versions_in_docs_and_ci_templates() -> None:
 def test_citation_version() -> None:
     cff = (ROOT / "CITATION.cff").read_text()
     assert re.search(r"^version: (\S+)$", cff, re.M).group(1) == V  # type: ignore[union-attr]
+
+
+def test_readme_links_work_on_pypi() -> None:
+    # PyPI renders README.md without the repository, so relative links there are dead.
+    text = (ROOT / "README.md").read_text()
+    relative = [u for u in re.findall(r"\]\(([^)\s]+)\)", text) if not re.match(r"(https?:|mailto:|#)", u)]
+    assert not relative, relative
+    for path in re.findall(r"\]\(https://github\.com/RyanJHamby/benchsane/(?:blob|tree)/main/([^)#\s]+)", text):
+        assert (ROOT / path).exists(), path
+
+
+def test_source_files_carry_spdx_headers() -> None:
+    header = "# SPDX-License-Identifier: Apache-2.0"
+    missing = [p.name for p in (ROOT / "src" / "benchsane").glob("*.py") if header not in p.read_text().splitlines()[:2]]
+    assert not missing, missing
+
+
+def test_release_workflow_is_gated_on_readiness() -> None:
+    wf = (ROOT / "docs" / "maintainers" / "release.workflow.yml").read_text()
+    build = wf[wf.index("  build:"): wf.index("  attest:")]
+    assert "bash scripts/readiness.sh dist/*.whl" in build  # before upload, in the job every publish step needs
+    assert 'bash scripts/readiness.sh --published "${GITHUB_REF_NAME#v}"' in wf
+    assert (ROOT / "scripts" / "readiness.sh").stat().st_mode & 0o111

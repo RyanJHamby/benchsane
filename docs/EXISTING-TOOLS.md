@@ -13,9 +13,9 @@ The gap is the combination of a cross-stack knowledge base, host checks tied to 
 | Microbenchmarks | Google Benchmark, criterion, divan, JMH, `go test` + benchstat, pyperf, BenchmarkDotNet | Each handles language traps a generic tool can't | Single language |
 | Whole programs | hyperfine, `perf stat -r` | Better UX than `ab` for one-off timing | Runs commands in batches, not interleaved |
 | Regression tracking in CI | [Bencher](https://github.com/bencherdev/bencher), [CodSpeed](https://docs.codspeed.io), github-action-benchmark, [Apache Otava](https://bencher.dev/docs/reference/prior-art/) | A hosted time-series and threshold system is its own product | Not a methodology guide |
-| Cross-cloud and suite runs | [PerfKit Benchmarker](https://github.com/GoogleCloudPlatform/PerfKitBenchmarker), [Phoronix Test Suite](https://github.com/kotarou3/phoronix-test-suite) | Huge catalogs | Answers "which machine", not "is my change real" |
+| Cross-cloud and suite runs | [PerfKit Benchmarker](https://github.com/GoogleCloudPlatform/PerfKitBenchmarker), [Phoronix Test Suite](https://github.com/phoronix-test-suite/phoronix-test-suite) | Huge catalogs | Answers "which machine", not "is my change real" |
 | Load | k6 arrival-rate, [wrk2](https://www.github.com/idio/wrk2), fio, iperf3 | Specialized | Single domain |
-| LLM inference | [GuideLLM](https://blog.vllm.ai/guidellm/main), [AIPerf](https://lucaberton.com/blog/nvidia-aiperf-llm-inference-benchmarking-guide/), MLPerf, InferenceMAX | Metrics and traffic models are hard | Single domain |
+| LLM inference | [GuideLLM](https://blog.vllm.ai/guidellm/main), [AIPerf](https://github.com/ai-dynamo/aiperf), MLPerf, InferenceMAX | Metrics and traffic models are hard | Single domain |
 | Agent profile analysis | [PerfLens](https://glama.ai/mcp/servers/link0-o/PerfLens/tree) (Apache-2.0) | Serious evidence pipeline for perf data | Linux only, no general runner, 38 MCP tools, v0.4.0 described as an unpublished candidate |
 
 ## Closest matches to the actual idea

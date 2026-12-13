@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """One vocabulary for every output: schema ids, metric names, units, verdicts and exports.
 
 Metric names and units follow OpenTelemetry conventions: hierarchical names, no unit in the name,

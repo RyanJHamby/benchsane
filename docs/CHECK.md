@@ -32,6 +32,8 @@ Verdicts against a claim are only issued on a calibrated host. That means Linux,
 
 The Action's `mode: claim` runs `check` on a pull request. It reads the claim from the PR description, or from the `claim` input, and measures `command` on the PR's base and head commits. It writes the summary and evidence block to the job summary and sets the `verdict` and `report` outputs. If the description makes no speed claim, nothing is measured and `verdict` is `no-claim`. The PR description only reaches benchsane as a file, never through the shell. See [action/claim.workflow.yml](action/claim.workflow.yml), which needs `fetch-depth: 0`.
 
+**Trigger on `pull_request` only.** Claim mode builds and runs the PR's code. Under `pull_request_target` (or `workflow_run` with the head checked out) that code would run with the base repository's secrets and a write token. See [SECURITY.md](../SECURITY.md).
+
 To post the report as a PR comment, add a step that runs `gh pr comment "$PR" --body-file "${{ steps.benchsane.outputs.report }}"` with `pull-requests: write`. Only do this on `pull_request` (not `pull_request_target`), so fork PRs never get a write token alongside their own code.
 
 ## Output

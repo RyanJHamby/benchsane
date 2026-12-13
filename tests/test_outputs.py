@@ -95,3 +95,13 @@ def test_export_cli(tmp_path, capsys):
     other.write_text("{}")
     assert cli.main(["export", str(other), "--to", "csv"]) == 2
     assert cli.main(["schema", "result"]) == 0
+
+
+def test_schema_ids_resolve_to_the_file_in_the_repository():
+    # $id must be a URL that serves this exact file, so validators and readers can fetch it.
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[1]
+    prefix = "https://raw.githubusercontent.com/RyanJHamby/benchsane/main/"
+    for f in sorted((root / "src" / "benchsane" / "schemas").glob("*.schema.json")):
+        sid = json.loads(f.read_text())["$id"]
+        assert sid == prefix + f.relative_to(root).as_posix(), f.name

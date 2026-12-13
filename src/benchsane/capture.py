@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Environment manifest. Safe to commit: no hostname, username, env values or git remotes
 unless explicitly requested with an allowlisted variable. Free-form flag variables
 (FREE_FORM_ENV) are recorded as a hash and length unless include_flag_values is true."""

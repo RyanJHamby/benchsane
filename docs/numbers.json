@@ -1,0 +1,248 @@
+{
+ "$comment": "Every number benchsane's docs publish from its own data: value, dataset, script and the output text it comes from. tests/test_numbers.py checks the docs against it; scripts/reproduce.sh regenerates it from the raw data.",
+ "datasets": {
+  "calibrate-48699042389": {
+   "source": "https://github.com/RyanJHamby/benchsane/actions/runs/48699042389",
+   "commit": "5cbd16dee05cd2c8f2992f6f52efe47d914870ca",
+   "artifacts": 29,
+   "artifacts_expire": "2027-03-11",
+   "sha256": "bd7c90c9382c10ff81baa81ddbd4533fce727fd3f71c7a3c12855142f8bd65e0",
+   "digest_rule": "sha256 of the sorted lines '<path relative to the extract dir>\\0<sha256 of the file>' over every */*/calibration.json, joined by newlines"
+  }
+ },
+ "external": {
+  "asv_interleaved_fpr": {
+   "value": "3.7%",
+   "count": "4/108",
+   "source": "https://labs.quansight.org/blog/github-actions-benchmarks"
+  },
+  "no_interleave_fpr_range": {
+   "value": "12.5%",
+   "source": "https://labs.quansight.org/blog/github-actions-benchmarks"
+  }
+ },
+ "numbers": {
+  "job_speed_spread_ubuntu": {
+   "value": "2.34x",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "(2.34x)"
+   ],
+   "label": "Loop iterations that fit in ~100 ms, fastest vs slowest of 10 jobs, ubuntu-latest",
+   "dataset": "calibrate-48699042389"
+  },
+  "threshold110_fpr_ubuntu": {
+   "value": "32.6%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "No change, threshold",
+    "alert at 110%: 32.6%"
+   ],
+   "label": "No change: alert at 110% against another job's value, ubuntu-latest",
+   "dataset": "calibrate-48699042389"
+  },
+  "threshold110_fpr_arm": {
+   "value": "23.3%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-24.04-arm",
+    "No change, threshold",
+    "alert at 110%: 23.3%"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "threshold200_fpr_ubuntu": {
+   "value": "2.2%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "No change, threshold",
+    "alert at 200%: 2.2%"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "threshold200_fpr_arm": {
+   "value": "0.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-24.04-arm",
+    "No change, threshold",
+    "alert at 200%: 0.0%"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "threshold200_power10_ubuntu": {
+   "value": "4.1%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "Planted 10% slowdown, threshold",
+    "alert at 200%: 4.1%"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "threshold110_power10_ubuntu": {
+   "value": "50.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "Planted 10% slowdown, threshold",
+    "alert at 110%: 50.0%"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "paired10_fpr_ubuntu": {
+   "value": "1.5%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "paired sign test, 10 runs: 15/1000 = 1.5%"
+   ],
+   "count": "15/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "paired10_fpr_arm": {
+   "value": "2.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-24.04-arm",
+    "paired sign test, 10 runs: 20/1000 = 2.0%"
+   ],
+   "count": "20/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "paired10_power5_ubuntu": {
+   "value": "28.2%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "Planted 5%, benchsane paired, 10 runs: 282/1000 = 28.2%"
+   ],
+   "count": "282/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "paired30_power5_ubuntu": {
+   "value": "85.6%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "Planted 5%, benchsane paired, 30 runs: 856/1000 = 85.6%"
+   ],
+   "count": "856/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "paired10_power10_ubuntu": {
+   "value": "75.5%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "Planted 10%, benchsane paired, 10 runs: 755/1000 = 75.5%"
+   ],
+   "count": "755/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "paired10_power10_arm": {
+   "value": "81.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-24.04-arm",
+    "Planted 10%, benchsane paired, 10 runs: 810/1000 = 81.0%"
+   ],
+   "count": "810/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "paired30_power10_ubuntu": {
+   "value": "100.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## ubuntu-latest",
+    "Planted 10%, benchsane paired, 30 runs: 1000/1000 = 100.0%"
+   ],
+   "count": "1000/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "m_fpr99_ubuntu": {
+   "value": "0.1%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| ubuntu-latest | 1/1000 (0.1%)"
+   ],
+   "count": "1/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "m_fpr99_arm": {
+   "value": "0.5%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| ubuntu-24.04-arm | 5/1000 (0.5%)"
+   ],
+   "count": "5/1000",
+   "dataset": "calibrate-48699042389"
+  },
+  "m_fpr99_macos": {
+   "value": "0.7%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| macos-latest | 6/900 (0.7%)"
+   ],
+   "count": "6/900",
+   "dataset": "calibrate-48699042389"
+  },
+  "m_power5_ubuntu": {
+   "value": "85.6%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| ubuntu-latest |",
+    "| 85.6% (effective 4.5%)"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "m_power5_arm": {
+   "value": "90.1%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| ubuntu-24.04-arm |",
+    "| 90.1% (effective 4.6%)"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "m_power5_macos": {
+   "value": "39.9%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| macos-latest |",
+    "| 39.9% (effective 3.9%)"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "m_mde_ubuntu": {
+   "value": "4.3%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| ubuntu-latest |",
+    "| 4.3% |"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "m_mde_arm": {
+   "value": "4.1%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| ubuntu-24.04-arm |",
+    "| 4.1% |"
+   ],
+   "dataset": "calibrate-48699042389"
+  },
+  "m_mde_macos": {
+   "value": "7.4%",
+   "script": "scripts/methodology_table.py",
+   "match": [
+    "| macos-latest |",
+    "| 7.4% |"
+   ],
+   "dataset": "calibrate-48699042389"
+  }
+ }
+}

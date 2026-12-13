@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Check a speed claim: run one benchmark command on two git refs and say whether the data back the claim.
 
 The two refs are checked out as detached git worktrees in a temporary directory, so the caller's
