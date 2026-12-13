@@ -26,12 +26,26 @@ jobs:
           # max-minutes: "20"   # stop starting new rounds after this long
           # fail-on-regression: "true"
 
-  # Optional: post the summary as a PR comment. This is a separate job so the job that runs PR code
-  # never holds a write token. It skips PRs from forks, whose tokens are read-only anyway.
-  # comment:
-  #   needs: bench
-  #   if: github.event.pull_request.head.repo.full_name == github.repository
-  #   runs-on: ubuntu-latest
-  #   permissions:
-  #     pull-requests: write
-  #   steps: ...  (see docs/MIGRATING.md)
+      # For the optional comment job below: hand the report across as an artifact.
+      - if: always() && steps.benchsane.outputs.report != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchsane-report
+          path: ${{ steps.benchsane.outputs.report }}
+
+  # Optional: keep one benchsane comment on the PR, updated on every push. It's a separate job so the job
+  # that runs PR code never holds a write token. PRs from forks are skipped (their tokens are read-only).
+  comment:
+    needs: bench
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: benchsane-report
+      - uses: RyanJHamby/benchsane@main
+        with:
+          mode: comment
+          report-file: summary.md

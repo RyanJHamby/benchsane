@@ -1,0 +1,4 @@
+import pyperf
+r = pyperf.Runner()
+r.timeit("sum_1k", "sum(range(1000))")
+r.timeit("sorted_1k", "sorted(x)", setup="x=list(range(1000,0,-1))")

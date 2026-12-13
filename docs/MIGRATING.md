@@ -48,12 +48,12 @@ round. Set the trigger to `pull_request`. A full example is in [action/bench.wor
 
 | github-action-benchmark | benchsane | Notes |
 |---|---|---|
-| `tool` | `tool` | `cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `customSmallerIsBetter`, `customBiggerIsBetter`. Not yet: `julia`, `benchmarkdotnet`, `jmh`, `benchmarkluau`. Rust criterion: `cargo bench -- --output-format bencher` (the libtest bench format; criterion's default output isn't parsed). |
+| `tool` | `tool` | All twelve: `cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `julia`, `jmh`, `benchmarkdotnet`, `benchmarkluau`, `customSmallerIsBetter`, `customBiggerIsBetter` ([INPUT-FORMATS.md](INPUT-FORMATS.md) lists where benchsane reads a different number). Rust criterion: `cargo bench -- --output-format bencher` (the libtest bench format; criterion's default output isn't parsed). |
 | `output-file-path` | `output-file-path` | Relative to the repository root. |
 | (a `run:` step before the action) | `run` | Must write `output-file-path`. |
 | `fail-on-alert` | `fail-on-alert` or `fail-on-regression` | Fails the job if any benchmark is reliably slower by at least `min-effect`. |
 | `alert-threshold`, `fail-threshold` | `min-effect` (default 0.01) | Not a noise guard: a change smaller than this counts as no real change even when it's consistent. Noise is handled by the paired runs. |
-| `comment-on-alert`, `github-token` | see "PR comments" below | The action itself never needs a write token. |
+| `comment-on-alert`, `comment-always`, `github-token` | `mode: comment` in a second job; see "PR comments" below | The job that runs PR code never needs a write token. |
 | `summary-always` | always on | The verdict table goes to the job summary. |
 | `external-data-json-path`, `auto-push`, `gh-pages-branch` | none | No stored history is needed, because both sides are measured in the same job. You can keep github-action-benchmark on `push` to main for its charts. |
 | (none) | `setup` | Run once in each checkout before measuring, e.g. a build. |
@@ -71,7 +71,46 @@ benchmarks (12 rounds for 2 benchmarks, 16 for 40). If a run has too few rounds 
 summary says so. Use `max-minutes` to cap the time. benchsane never stops below the minimum.
 
 Shorten your suite's own repetition (e.g. `-benchtime`, `--benchmark-min-rounds`) before you cut rounds.
-Many short paired rounds beat a few long ones on noisy runners.
+Many short paired rounds beat a few long ones on noisy runners. benchsane does the repetition, so the suite's
+own can go:
+
+| Harness | Shorter per-run settings |
+|---|---|
+| criterion | `cargo bench -- --output-format bencher --warm-up-time 0.5 --measurement-time 1` |
+| Google Benchmark | drop `--benchmark_repetitions`, add `--benchmark_min_time=0.1s` (`0.1` before v1.8) |
+| go test | `-benchtime=200ms` (or a fixed count such as `-benchtime=1000x`) |
+| pytest-benchmark | `--benchmark-max-time=0.1` |
+
+Measured on forks of real projects (GitHub `ubuntu-latest`, whole job including setup and warm-up, each suite at
+its own default settings; A/A and slowdown runs):
+
+| Project | Harness, benchmarks | Job time | Runs |
+|---|---|---|---|
+| nil-go/konf | go test, 3 | 2.0 and 2.1 min | [A/A](https://github.com/RyanJHamby/konf/actions/runs/49137884344), [slowdown](https://github.com/RyanJHamby/konf/actions/runs/49137886414) |
+| modern-python/modern-di | pytest-benchmark, 34 | 5.1 and 4.4 min | [A/A](https://github.com/RyanJHamby/modern-di/actions/runs/49137896996), [slowdown](https://github.com/RyanJHamby/modern-di/actions/runs/49137898996) |
+| Mathics3/mathics-core | pytest-benchmark, 73 | 12.7 and 19.0 min | [A/A](https://github.com/RyanJHamby/mathics-core/actions/runs/49137901191), [slowdown](https://github.com/RyanJHamby/mathics-core/actions/runs/49137903809) |
+| vue-compiler | benchmark.js, 11 | 30.7 and 30.5 min | [A/A](https://github.com/RyanJHamby/vue-compiler/actions/runs/49137910207), [slowdown](https://github.com/RyanJHamby/vue-compiler/actions/runs/49137912266) |
+| sourcegraph/conc | go test `-benchtime 5s`, 11 | 38 and 42 min | [A/A](https://github.com/RyanJHamby/conc/actions/runs/49137880234), [slowdown](https://github.com/RyanJHamby/conc/actions/runs/49137882101) |
+| sheeki03/tirith | criterion, 23 | 113 and 100 min, stopped by `max-minutes: 90` at 10 rounds | [A/A](https://github.com/RyanJHamby/tirith/actions/runs/49137892694), [slowdown](https://github.com/RyanJHamby/tirith/actions/runs/49137894771) |
+
+The last three are the ones to shorten: conc's `-benchtime 5s` and criterion's default timing are what cost the
+time, not the number of benchmarks. [COST.md](COST.md)
+has each harness's defaults and `--budget-minutes`.
+
+## Each checkout is a fresh worktree
+
+benchsane measures the base and the PR in temporary git worktrees, so anything set up only in your main checkout
+is not there:
+
+- **Python environments.** A virtualenv or editable install in the main checkout isn't seen by the worktrees.
+  In a src layout, an editable install points at the main checkout's code, so both sides would measure the same
+  code. Build the environment in each worktree with `setup`, e.g. `setup: uv sync --all-extras` or
+  `setup: python -m venv .venv && .venv/bin/pip install -e .`, and run the suite from that environment.
+- **Per-directory toolchain pins.** `rustup override set`, `pyenv local`, `.tool-versions` handled by a shell hook,
+  and direnv are tied to the directory. They don't follow into the worktree. On a field test,
+  `rustup override set nightly` silently gave stable and the build failed. Set the toolchain for the job instead:
+  `rustup default nightly`, `pyenv global`, or the `toolchain:` input of your setup action. A `rust-toolchain.toml`
+  committed in the repository does work, because it is part of the checkout.
 
 ## How small a change can your suite catch?
 
@@ -88,10 +127,28 @@ they cost anyone time on a real PR.
 
 ## PR comments
 
-The job that runs the PR's code should not hold a write token. To post the summary as a comment, upload
-`${{ steps.benchsane.outputs.report }}` as an artifact and post it from a second job that has
-`pull-requests: write` and runs only for PRs from the same repository. A ready-made recipe will be
-added before 0.2.0.
+benchsane keeps one comment on the PR and edits it on every push, like `comment-always` with a sticky comment. The job that runs the PR's code keeps a read-only token: it uploads the report as an artifact, and a second job, which runs no PR code, posts it with `mode: comment`. [docs/action/bench.workflow.yml](action/bench.workflow.yml) has the whole workflow:
+
+```yaml
+      - if: always() && steps.benchsane.outputs.report != ''
+        uses: actions/upload-artifact@v7
+        with: {name: benchsane-report, path: "${{ steps.benchsane.outputs.report }}"}
+  comment:
+    needs: bench
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions: {pull-requests: write}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {name: benchsane-report}
+      - uses: RyanJHamby/benchsane@main
+        with: {mode: comment, report-file: summary.md}
+```
+
+- One comment per `comment-key` (default `benchsane`). In a matrix, pass the matrix value so each OS or toolchain keeps its own comment.
+- Only a comment by `comment-author` (default `github-actions[bot]`, the default token's identity) is edited. If `github-token` is a PAT or an app token, set `comment-author` to that account.
+- Commenting never fails the job. A missing permission, a fork PR or an API error prints a warning, and the verdict stays in the job summary and the bench job's exit code.
+- `comment-url` is the comment's URL.
 
 ## What the verdicts mean
 
