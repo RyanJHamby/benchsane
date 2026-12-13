@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- `scripts/method_comparison.py` and a METHODOLOGY section that scores the calibration data with the sign test, Wilcoxon, a t-test, Mann-Whitney and the bootstrap. On this workload all but the bootstrap kept false alarms within 5%, and the sign test had the least power (28.2% vs 45–53% of 5% slowdowns at 10 runs). The section says so and why the sign test stays the default for now.
 - `--timeout` on `bench` and `check` (default 3600 s per suite or command run) and on `ab` (off by default). A hung run is stopped with its whole process group and the job fails with a message, instead of sitting until the CI job's own limit.
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 
