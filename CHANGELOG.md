@@ -17,6 +17,8 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 
 ### Fixed
+- `bench` no longer drops benchmarks silently. Every name it sees is either compared or listed in `bench.json` `coverage` with the reason (`only_base`: removed or renamed in the PR; `only_head`: new; `intermittent`: missing from some runs; `nonpositive`: a zero or negative value), and the summary names them in a note. With `--margin`, any unmeasured base benchmark keeps the suite `not-shown` (exit 5 under `--fail-unless-parity`): before, a PR that deleted its one slow benchmark was reported as shown at parity for the whole suite. The suite `parity` object gains `unmeasured`.
+- `bench` crashed with `ZeroDivisionError` when a benchmark reported 0 (for example a custom metric at zero); that benchmark is now listed under `coverage.nonpositive` and the rest of the suite is judged.
 - README links are absolute, so they work on the PyPI project page (36 were relative), with a test. Source files carry SPDX license headers, with a test.
 - The README try-it uses a fresh `mktemp -d` directory, so pasting it twice works, and explains why the measured change differs between runs. It says `uvx` and the plugin's MCP server need uv, and that `calibrate --trials 50` takes hours.
 - METHODOLOGY labels the 85.6% row "planted 5%" like the calibration page, and says why the wall-time change is about 4.5%.

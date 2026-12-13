@@ -100,7 +100,7 @@ def test_bench_with_margin_end_to_end(repo):
     by = {b["name"]: b for b in r["benchmarks"]}
     assert by["BenchmarkA"]["parity"]["verdict"] == "beyond" and by["BenchmarkB"]["parity"]["verdict"] == "within"
     assert r["parity"] == {"margin": 0.03, "verdict": "not-shown", "within": 1, "beyond": 1, "inconclusive": 0,
-                           "test": "intersection_union_tost"}
+                           "unmeasured": 0, "test": "intersection_union_tost"}
     assert r["design"]["margin"] == 0.03 and r["design"]["budget_minutes"] is None
     assert bench.rescore(json.loads(json.dumps(r))) == r["benchmarks"]
     schema = json.loads((resources.files("benchsane") / "schemas" / "bench.schema.json").read_text())
