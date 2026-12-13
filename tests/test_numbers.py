@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REG = json.loads((ROOT / "docs" / "numbers.json").read_text())
-# Percentages that are parameters (planted effects, thresholds, alpha), not measurements.
-PARAMETERS = {"1%", "2%", "5%", "10%", "20%", "100%", "105%", "110%", "120%", "150%", "200%"}
+# Percentages that are parameters (planted effects, thresholds, alpha, mew's 25% CV cut-off), not measurements.
+PARAMETERS = {"1%", "2%", "5%", "10%", "20%", "25%", "100%", "105%", "110%", "120%", "150%", "200%"}
 # Where each script's output is recorded verbatim in the docs.
 RECORDED = {"scripts/threshold_vs_paired.py": "docs/calibration/threshold-vs-paired.md",
             "scripts/methodology_table.py": "docs/METHODOLOGY.md"}
