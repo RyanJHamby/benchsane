@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "https://github.com/RyanJHamby/benchsane/schemas/plan.schema.json",
+ "$id": "https://raw.githubusercontent.com/RyanJHamby/benchsane/main/src/benchsane/schemas/plan.schema.json",
  "title": "benchsane sample-size plan",
  "type": "object",
  "required": ["schema", "tool", "created_at", "inputs", "design", "runs_needed", "curve"],

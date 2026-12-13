@@ -82,6 +82,10 @@ runs:
     - shell: bash
       id: setup
       run: |
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          echo "::error::benchsane runs on Linux and macOS runners only. Windows has no os.wait4 or process groups, which paired timing needs. Use ubuntu-latest for the benchmark job."
+          exit 1
+        fi
         python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null || {
           echo "::error::benchsane needs Python 3.10 or newer as python3 (found: $(python3 --version 2>&1)). Add actions/setup-python before this step."
           exit 1
