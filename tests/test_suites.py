@@ -58,3 +58,39 @@ def test_errors():
         suites.parse("cargo", "running 0 tests")
     with pytest.raises(ValueError, match="--benchmark-json"):
         suites.parse("pytest", "not json")
+
+
+def _gb(*rows):
+    import json
+    return json.dumps({"context": {}, "benchmarks": list(rows)})
+
+
+def test_googlecpp_aggregates_only_reads_medians():
+    """--benchmark_repetitions=3 --benchmark_report_aggregates_only=true writes only mean/median/stddev/cv rows
+    (seen in a real C++ project's workflow); before, every row was skipped and the run aborted."""
+    def agg(run, kind, t, unit="time"):
+        return {"name": f"{run}_{kind}", "run_name": run, "run_type": "aggregate", "aggregate_name": kind,
+                "aggregate_unit": unit, "real_time": t, "time_unit": "ns"}
+    text = _gb(agg("BM_A/128", "mean", 10.5), agg("BM_A/128", "median", 10.0), agg("BM_A/128", "stddev", 0.4),
+               agg("BM_A/128", "cv", 0.04, "percentage"), agg("BM_B", "mean", 7.0), agg("BM_B", "median", 6.0))
+    found = {b["name"]: b for b in suites.parse("googlecpp", text)}
+    assert set(found) == {"BM_A/128", "BM_B"}
+    assert found["BM_A/128"]["value"] == 10.0 and found["BM_A/128"]["unit"] == "ns/iter"
+
+
+def test_googlecpp_keeps_repetitions_and_skips_errors():
+    it = {"run_type": "iteration", "time_unit": "us"}
+    text = _gb(dict(it, name="BM_X", real_time=3.0), dict(it, name="BM_X", real_time=1.0), dict(it, name="BM_X", real_time=2.0),
+               {"name": "BM_X_median", "run_name": "BM_X", "run_type": "aggregate", "aggregate_name": "median",
+                "real_time": 2.0, "time_unit": "us"},
+               dict(it, name="BM_Skipped", real_time=0.0, error_occurred=True, error_message="no device"))
+    found = suites.parse("googlecpp", text)
+    assert [(b["name"], b["value"], b["repeats"]) for b in found] == [("BM_X", 2.0, 3)]
+
+
+def test_benchmarkjs_ignores_text_after_sample_count():
+    text = ("VIf.vue x 93,719 ops/sec ±0.85% (96 runs sampled) Time: 10.67us\n"
+            "ElTable.vue: code: 24,loc: [object Object] Time: 0.00ns\n"
+            "Counter.vue x 197,732 ops/sec ±1.09% (94 runs sampled)\n")
+    found = suites.parse("benchmarkjs", text)
+    assert [(b["name"], b["value"]) for b in found] == [("VIf.vue", 93719.0), ("Counter.vue", 197732.0)]
