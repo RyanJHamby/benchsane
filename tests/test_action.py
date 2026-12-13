@@ -29,16 +29,11 @@ def step_script(step_id="claim"):
 
 
 def with_action_setup(tmp_path, env):
-    """Run the Action's setup step (no install: a `benchsane` shim over the checkout's src) and apply what it
-    writes to GITHUB_PATH and GITHUB_ENV, as the runner would for the following steps."""
-    gh_path, gh_env = tmp_path / "gh_path", tmp_path / "gh_env"
-    rt = Path(env["RUNNER_TEMP"])
-    rt.mkdir(exist_ok=True)
-    setup_env = dict(env, GITHUB_ACTION_PATH=str(ROOT), GITHUB_PATH=str(gh_path), GITHUB_ENV=str(gh_env))
-    subprocess.run(["bash", "-e", "-c", step_script("setup")], env=setup_env, check=True, capture_output=True, text=True)
-    env = dict(env)
-    env["PATH"] = os.pathsep.join(gh_path.read_text().split() + [env["PATH"]])
-    env.update(line.split("=", 1) for line in gh_env.read_text().splitlines() if "=" in line)
+    """Run the Action's setup step (a Python version check; nothing is installed) and give the following steps
+    GITHUB_ACTION_PATH, which they use to run benchsane from the checkout's src."""
+    env = dict(env, GITHUB_ACTION_PATH=str(ROOT))
+    Path(env["RUNNER_TEMP"]).mkdir(exist_ok=True)
+    subprocess.run(["bash", "-e", "-c", step_script("setup")], env=env, check=True, capture_output=True, text=True)
     return env
 
 
@@ -148,16 +143,19 @@ def test_auto_mode_routes_on_tool():
     assert "inputs.mode == 'compare' || (inputs.mode == 'auto' && inputs.tool == '')" in text
 
 
-def test_setup_runs_from_source_without_installing(tmp_path):
-    """The Action never pip-installs: the shim runs the checkout's src, and only inside benchsane's process."""
+def test_steps_run_benchsane_from_source_without_installing(tmp_path):
+    """The Action never pip-installs and never writes GITHUB_ENV or GITHUB_PATH: each step defines a `benchsane`
+    function over the checkout's src, which reaches sys.path only inside benchsane's own process."""
+    text = (ROOT / "action.yml").read_text()
+    assert "-m pip" not in text and "pip3 " not in text
+    assert ">> \"$GITHUB_ENV\"" not in text and ">> \"$GITHUB_PATH\"" not in text
+    fn = step_script("bench").splitlines()[0]
+    assert fn.startswith("benchsane() {") and "PYTHONPATH" not in fn
     env = with_action_setup(tmp_path, dict(os.environ, RUNNER_TEMP=str(tmp_path / "rt")))
-    shim = Path(env["PATH"].split(os.pathsep)[0]) / "benchsane"
-    assert "pip" not in step_script("setup")
-    v = subprocess.run([str(shim), "--version"], env=env, capture_output=True, text=True, check=True)
+    v = subprocess.run(["bash", "-e", "-c", fn + "\nbenchsane --version\nbenchsane schema bench > /dev/null"],
+                       env=env, capture_output=True, text=True, check=False)
+    assert v.returncode == 0, v.stderr
     assert v.stdout.strip() == benchsane.__version__
-    where = subprocess.run([str(shim), "schema", "bench"], env=env, capture_output=True, text=True, check=False)
-    assert where.returncode == 0, where.stderr
-    assert "PYTHONPATH" not in shim.read_text()  # the suite benchsane launches must not inherit the source path
 
 
 def test_setup_refuses_old_python(tmp_path):
@@ -166,7 +164,7 @@ def test_setup_refuses_old_python(tmp_path):
     (fake / "python3").write_text("#!/bin/sh\n[ \"$1\" = --version ] && echo 'Python 3.8.10' && exit 0\nexit 1\n")
     (fake / "python3").chmod(0o755)
     env = dict(os.environ, PATH=f"{fake}{os.pathsep}{os.environ['PATH']}", RUNNER_TEMP=str(tmp_path / "rt"),
-               GITHUB_ACTION_PATH=str(ROOT), GITHUB_PATH=str(tmp_path / "p"), GITHUB_ENV=str(tmp_path / "e"))
+               GITHUB_ACTION_PATH=str(ROOT))
     (tmp_path / "rt").mkdir()
     p = subprocess.run(["bash", "-e", "-c", step_script("setup")], env=env, capture_output=True, text=True, check=False)
     assert p.returncode == 1 and "3.10 or newer" in p.stdout and "3.8.10" in p.stdout
