@@ -98,6 +98,25 @@ def drift(xs: Sequence[float]) -> float | None:
     return st.median(xs[mid:]) / st.median(xs[:mid]) - 1
 
 
+def bimodal_split(xs: Sequence[float], min_share: float = 0.2, min_gap: float = 0.02) -> float | None:
+    """Relative gap between two clear clusters of positive values, or None if there aren't two.
+
+    Conservative on purpose: the largest gap in the sorted log values must leave at least `min_share` of the
+    points on each side, be at least `min_gap` (relative), and be at least twice the spread of either cluster.
+    """
+    if len(xs) < 10 or min(xs) <= 0:
+        return None
+    logs = sorted(math.log(x) for x in xs)
+    k = min(range(1, len(logs)), key=lambda i: -(logs[i] - logs[i - 1]))
+    gap = logs[k] - logs[k - 1]
+    lo, hi = logs[:k], logs[k:]
+    if min(len(lo), len(hi)) < min_share * len(logs) or gap < math.log1p(min_gap):
+        return None
+    if gap < 2 * max(lo[-1] - lo[0], hi[-1] - hi[0]):
+        return None
+    return math.exp(gap) - 1
+
+
 def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
     """Wilson score interval for a binomial proportion. Returns (lo, hi); (0, 1) when n is 0."""
     if n == 0:

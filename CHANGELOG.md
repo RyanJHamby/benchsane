@@ -4,14 +4,19 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
-## 0.2.1 - 2026-12-12
-
-A fix and distribution release: nothing changes in the CLI, the Action's inputs or the JSON schemas.
-
-### Fixed
-- `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
+## 0.3.0 - 2026-12-18
 
 ### Added
+- `bench` counterbalances run order: blocks come in pairs, one base-first and one head-first, so carryover from the previous run (caches, JIT, GC, heat) cancels instead of averaging out. `design.order` is `counterbalanced_pairs`.
+- `bench` measures order effects per benchmark (exact permutation test) and notes any benchmark that changes when it runs second (`order_effects` in bench.json).
+- `bench` snapshots machine state before and after (mean CPU frequency, hottest sensor, governor, turbo, thermal throttle count, load, NVIDIA clocks, temperature, power and clock-limit reasons) in `machine`, and notes any change in the verdict. It also notes per-benchmark drift between halves.
+- `bench` also records VM steal time, container CPU-quota throttling, major page faults, swap-ins and the kernel clock source before and after, and says in the verdict when any of them interfered. It notes benchmarks reporting under 0.5 ns per iteration (work optimized away).
+- `bench` notes bimodal benchmarks (two clear clusters of runs, a conservative gap test: 0.02–0.5% false positives on unimodal simulated data) and stores the full environment capture in `env`. The summary explains that no-detectable-difference bounds the change by the interval.
+- `doctor` checks that the TSC is invariant (`constant_tsc`, `nonstop_tsc`) and measures timer resolution and the cost of one timer read.
+- `doctor` detects ARM big.LITTLE cores (by `cpu_capacity`) and Apple Silicon performance and efficiency cores, and reports a macOS CPU speed limit. `bench` records AMD GPU temperature, clocks and power with `rocm-smi`.
+- `docs/MACHINE-STATE.md`: every source of machine change (clocks, frequency, heat, cores, VMs, containers, warm-up, layout, GPUs) and whether benchsane cancels it, detects it, or leaves it to you. `docs/USE-CASES.md`: workloads and environments with their coverage. cbdr added to the comparison.
+- `bench --cpus 2-5` pins the suite to CPUs (Linux). `doctor` flags hybrid P/E-core CPUs and prints the performance cores to pin to.
+
 - Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane`, then `/plugin install benchsane@benchsane`, installs the Skill and the MCP server together. Codex setup in the README.
 - `docs/CI.md` and `ci/`: a GitLab CI/CD component, a Jenkinsfile and a Forgejo/Gitea workflow, all running `benchsane bench`.
 - `docs/COMPARISON.md`: benchsane next to github-action-benchmark, Bencher and CodSpeed, with an FAQ. `llms.txt` summarizes the project for LLMs.
@@ -20,6 +25,9 @@ A fix and distribution release: nothing changes in the CLI, the Action's inputs 
 - README: badges, a one-minute try-it section and a Limits section. `CODE_OF_CONDUCT.md`.
 - benchsane benchmarks itself on every PR (`benchmarks/selfbench.py`, workflow in `docs/maintainers/selfbench.workflow.yml`), as a live example of the Action.
 - A test that every pinned version (server.json, plugin, docs, CI templates) matches the package version.
+
+### Fixed
+- `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
 
 ### Changed
 - The release workflow attests provenance and the SBOM with `actions/attest`, replacing the deprecated `actions/attest-build-provenance` and `actions/attest-sbom`. `scripts/sync-github.sh` copies reviewed workflow files from `docs/maintainers/` into `.github/`.

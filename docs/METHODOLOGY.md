@@ -15,6 +15,16 @@ whatever changed about the machine. benchsane removes the second by measuring bo
 - **Randomized order within each block.** The order of base and head in each block is drawn from a
   seeded RNG, and the seed is recorded. A drift over time (thermal state, caches, a neighbour's job)
   hits both sides equally on average, instead of always favouring whichever side runs second.
+- **Counterbalanced pairs (`bench`).** Blocks come in pairs: the first block's order is random and the
+  second runs the other way round. Carryover from the previous run (warm caches, JIT state, GC heap, heat)
+  then adds `+c` to half the log-ratios and `-c` to the other half, exactly, instead of only on average.
+  The median stays near the true effect, and the order effect itself is estimated: half the difference
+  between the median log-ratio of head-second and base-second blocks, with an exact permutation test over
+  the order labels (Bonferroni across the suite at 1%). A flagged order effect is reported, with the advice
+  to warm up more.
+- **Machine state before and after (`bench`).** Frequency, temperatures, governor, turbo, throttle count,
+  steal time, cgroup throttling, page faults, swap, clock source and GPU state are snapshotted around the
+  run, and any change is reported with the verdict. See [MACHINE-STATE.md](MACHINE-STATE.md).
 - **Fresh processes.** `ab` and `check` run each measurement as a new process. `bench` runs your suite
   command, which usually does its own in-process repetitions. benchsane then treats each suite run as
   one observation per benchmark.
@@ -123,6 +133,9 @@ workload shapes can behave differently, so calibrate your own runner with your o
   lab-grade use, run on dedicated or isolated runners with pinned CPUs (`ab --cpus`).
 - **Multiple runs of the job.** Holm controls false alarms within one run. Re-running CI until it
   goes green defeats any statistical guarantee.
+- **Bimodal results.** When a benchmark's runs fall into two clusters, the sign test stays valid but loses
+  power, and the median can sit in either mode. `bench` notes clear cases (a conservative gap test with
+  well under 1% false positives on simulated unimodal data); find what selects the mode.
 - **Parsers.** `bench` takes each tool's headline number: time per iteration, or ops/sec for benchmark.js.
   A suite whose output format changes between base and head gives only the benchmarks present on both sides.
 

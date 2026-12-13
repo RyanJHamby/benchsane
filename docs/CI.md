@@ -12,7 +12,7 @@ benchsane bench --tool go --run "go test -bench . -run '^$' > output.txt" --outp
 - Writes `benchsane-run/summary.md` (a Markdown table to post or archive) and `benchsane-run/bench.json` (every raw value, the seed and the design).
 - Exit codes: 0 no regression, 3 a benchmark got slower and `--fail-on-regression` was set, 2 a usage error.
 - `--tool` takes the github-action-benchmark names: `cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `customSmallerIsBetter`, `customBiggerIsBetter`.
-- No network access, no telemetry, standard library only. On an air-gapped network, install the wheel from your internal index or copy it in: `pip install benchsane-0.2.1-py3-none-any.whl`.
+- No network access, no telemetry, standard library only. On an air-gapped network, install the wheel from your internal index or copy it in: `pip install benchsane-0.3.0-py3-none-any.whl`.
 
 ## GitHub Actions
 
@@ -24,7 +24,7 @@ As a CI/CD component:
 
 ```yaml
 include:
-  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.2.1
+  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
     inputs:
       tool: go
       run: go test -bench . -run '^$' > output.txt

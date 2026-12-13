@@ -5,8 +5,11 @@ files, plus the command that produces them. Instead of comparing one PR run with
 point (where runner noise looks like regressions), both refs run alternately on the same machine:
 
 1. Check out base and head as worktrees (`check.worktrees`), run `setup` once in each.
-2. One warm-up round, then `runs` blocks. In each block both refs run the suite in random order,
-   and every benchmark's number is read from the output file.
+2. One warm-up round, then `runs` blocks. In each block both refs run the suite, and every benchmark's
+   number is read from the output file. The order is counterbalanced: blocks come in pairs, one base-first
+   and one head-first, in random order, so carryover from the previous run (caches, JIT, GC, heat) adds
+   the same amount to both sides. An order effect is still measured and reported, as is machine state
+   (frequency, temperature, throttling, governor, turbo, GPU clocks) before and after.
 3. Per benchmark: the paired log-ratios head/base (inverted for bigger-is-better units), an exact
    sign-test interval on their median, and a two-sided sign-test p-value. Holm's method corrects the
    p-values for the number of benchmarks, so a 40-benchmark suite doesn't raise false alarms 40 times as often.
@@ -15,6 +18,7 @@ point (where runner noise looks like regressions), both refs run alternately on 
 """
 from __future__ import annotations
 
+import itertools
 import math
 import os
 import random
@@ -27,7 +31,8 @@ from typing import Any
 from . import formats, suites
 from .capture import capture
 from .check import worktrees
-from .stats import sign_ci
+from .doctor import machine_state, state_changes
+from .stats import bimodal_split, drift, sign_ci
 
 SCHEMA_BENCH = "benchsane.bench/v1"
 
@@ -110,11 +115,23 @@ def _run_suite(cmd: str, cwd: str, output: str, tool: str) -> list[dict[str, Any
 def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", runs: int | None = None, setup: str | None = None,
               warmup: int = 1, max_minutes: float | None = None, aa: bool = False, seed: int | None = None,
               alpha: float = 0.05, min_effect: float = 0.01, repo: str = ".",
-              progress: Callable[[int, int], None] | None = None) -> dict[str, Any]:
+              progress: Callable[[int, int], None] | None = None, cpus: set[int] | None = None,
+              _pinned: list[int] | None = None) -> dict[str, Any]:
+    if cpus:
+        if not hasattr(os, "sched_setaffinity"):
+            raise RuntimeError("--cpus isn't supported on this platform")
+        saved = os.sched_getaffinity(0)
+        os.sched_setaffinity(0, cpus)  # the suite's processes inherit it
+        try:
+            return run_bench(tool, cmd, output, base, head, runs, setup, warmup, max_minutes, aa, seed, alpha, min_effect,
+                             repo, progress, _pinned=sorted(cpus))
+        finally:
+            os.sched_setaffinity(0, saved)
     seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
     rng = random.Random(seed)
     refs = {"base": base, "head": base if aa else head}
     env = capture()
+    state_before = machine_state()
     started = time.time()
     rows: dict[str, dict[str, Any]] = {}
     order_log: list[list[str]] = []
@@ -127,8 +144,11 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         while target is None or done < target:
             if max_minutes and done >= max(6, min_blocks(len(rows), alpha)) and time.time() - started > max_minutes * 60:
                 break
-            order = ["base", "head"]
-            rng.shuffle(order)
+            if done % 2 == 0:  # a fresh pair: pick its first block's order at random
+                order = ["base", "head"]
+                rng.shuffle(order)
+            else:  # the pair's second block runs the other way round
+                order = order_log[-1][::-1]
             got = {arm: {b["name"]: b for b in _run_suite(cmd, dirs[arm], output, tool)} for arm in order}
             if target is None:
                 target = default_blocks(len(set(got["base"]) & set(got["head"])), alpha)
@@ -142,9 +162,33 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
             order_log.append(order)
             if progress:
                 progress(done, target)
+    state_after = machine_state()
     rows = {n: r for n, r in rows.items() if len(r["base"]) == done}
     results = analyse(rows, alpha, min_effect)
-    notes = []
+    notes = state_changes(state_before, state_after)
+    order_fx = order_effects(rows, order_log, min_effect)
+    for name, fx in sorted(order_fx.items()):
+        if fx["flagged"]:
+            notes.append(f"Order effect on `{name}`: it runs {abs(fx['effect']) * 100:.1f}% "
+                         f"{'slower' if fx['effect'] > 0 else 'faster'} when it goes second (p={fx['p']:.3g}). "
+                         "Counterbalanced order keeps the verdict unbiased, but the interval is wider than it needs to be; "
+                         "raise --warmup or make each run start from the same state.")
+    for name, r in sorted(rows.items()):
+        sec = _seconds(r["unit"])
+        if sec and not r["bigger_is_better"] and st.median(r["base"]) * sec < 0.5e-9:
+            notes.append(f"`{name}` reports under 0.5 ns per iteration, less than one CPU cycle: the compiler probably "
+                         "removed the work. Use black_box / DoNotOptimize / blackhole. See cpu.timing.")
+        for side in ("base", "head"):
+            gap = bimodal_split(r[side])
+            if gap is not None:
+                notes.append(f"`{name}` is bimodal on the {side} side: its runs fall in two clusters {gap * 100:.0f}% apart "
+                             "(JIT tiers, GC, cache or core placement). The sign test stays valid but loses power, and the "
+                             "median can jump between modes; find what picks the mode before trusting small changes.")
+                break
+        dr = drift(r["base"])
+        if dr is not None and abs(dr) > max(0.05, 5 * min_effect):
+            notes.append(f"`{name}` drifted {dr * 100:+.1f}% from the first half of the run to the second (base side). "
+                         "Pairing cancels slow drift, but check for warm-up, thermal or background load.")
     floor = min_blocks(len(results), alpha)
     if results and done < floor:
         notes.append(f"{done} runs is too few to flag anything across {len(results)} benchmarks at alpha {alpha:g}; "
@@ -164,12 +208,58 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         "refs": shas, "mode": "aa" if aa else "ab",
         "design": {"blocks": done, "warmup_rounds": warmup, "seed": seed, "alpha": alpha, "min_effect": min_effect,
                    "ci_method": "sign_test_exact", "correction": "holm", "max_minutes": max_minutes,
-                   "min_blocks": floor},
+                   "min_blocks": floor, "order": "counterbalanced_pairs", "cpus": _pinned},
+        "machine": {"before": state_before, "after": state_after}, "order_effects": order_fx,
+        "env": env,
         "host": {"os": (env.get("os") or {}).get("system"), "cpu": (env.get("cpu") or {}).get("model"), "grade": env.get("grade")},
         "elapsed_seconds": round(time.time() - started, 3),
         "counts": counts, "notes": notes, "benchmarks": results, "detectable": sizing, "order": order_log,
         "raw": {n: {"base": r["base"], "head": r["head"]} for n, r in rows.items()},
     }
+
+
+def _seconds(unit: str) -> float | None:
+    """Seconds per unit for time units such as 'ns/iter', 'us', 'ms/op'; None for anything else."""
+    head = unit.split("/")[0].strip().lower().replace("µ", "u")
+    return {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9, "ps": 1e-12}.get(head)
+
+
+def order_effects(rows: dict[str, dict[str, Any]], order_log: list[list[str]], min_effect: float = 0.01,
+                  alpha: float = 0.01) -> dict[str, dict[str, Any]]:
+    """Per benchmark, does running second change the result? Compares the log-ratios of head-second blocks with
+    base-second blocks: their median difference is twice the carryover. Exact two-sided permutation test over
+    the labels (all splits up to 2**16, else 20,000 random ones with a fixed seed). Flagged when p < alpha,
+    Bonferroni across the suite, and the effect is at least min_effect."""
+    out: dict[str, dict[str, Any]] = {}
+    head_second = [o == ["base", "head"] for o in order_log]
+    for name, r in rows.items():
+        sign = -1 if r["bigger_is_better"] else 1  # in log time: positive means slower
+        lr = [sign * math.log(h / b) for b, h in zip(r["base"], r["head"])]
+        n2 = sum(head_second[: len(lr)])
+        if min(n2, len(lr) - n2) < 3:
+            continue
+
+        def stat(mask: Sequence[bool], lr: list[float] = lr) -> float:
+            a = [x for x, m in zip(lr, mask) if m]
+            b = [x for x, m in zip(lr, mask) if not m]
+            return (st.median(a) - st.median(b)) / 2
+
+        observed = stat(head_second[: len(lr)])
+        idx = range(len(lr))
+        if math.comb(len(lr), n2) <= 2**16:
+            masks: Any = ([i in c for i in idx] for c in itertools.combinations(idx, n2))
+        else:
+            rng = random.Random(0)
+            masks = ([i in c for i in idx] for c in (set(rng.sample(idx, n2)) for _ in range(20000)))
+        total = extreme = 0
+        for m in masks:
+            total += 1
+            extreme += abs(stat(m)) >= abs(observed) - 1e-12
+        p = extreme / total
+        effect = math.exp(observed) - 1  # positive: the benchmark is slower when it runs second
+        out[name] = {"effect": effect, "p": p,
+                     "flagged": p * len(rows) < alpha and abs(effect) >= min_effect}
+    return out
 
 
 def detectable(raw: dict[str, dict[str, Any]], blocks: int, alpha: float = 0.05, target: float = 0.8, sims: int = 1000,
@@ -250,7 +340,10 @@ def render(r: dict[str, Any]) -> str:
     for note in r.get("notes", []):
         lines += ["", f"> **Note:** {note}"]
     method = (f"Exact sign-test intervals ({round((1 - d['alpha']) * 100)}%), Holm-corrected across {len(r['benchmarks'])} benchmarks; "
-              f"changes under {d['min_effect'] * 100:g}% count as no real change. Host: {r['host'].get('cpu') or 'unknown CPU'}, "
+              f"changes under {d['min_effect'] * 100:g}% count as no real change. "
+              f"{'Order counterbalanced in pairs. ' if d.get('order') == 'counterbalanced_pairs' else ''}"
+              f"{'Pinned to CPUs ' + ','.join(map(str, d['cpus'])) + '. ' if d.get('cpus') else ''}Host: {r['host'].get('cpu') or 'unknown CPU'}, "
               f"{r['host'].get('os') or ''}, grade {r['host'].get('grade')}.")
-    lines += ["", method, ""]
+    lines += ["", method + " A verdict of no-detectable-difference means any change lies inside the interval shown, "
+              "not that there is none; more runs narrow it.", ""]
     return "\n".join(lines)

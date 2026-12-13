@@ -46,7 +46,7 @@ It complements hyperfine, Google Benchmark, JMH, perf, Bencher and CodSpeed rath
 
 **Curious?** [Check whether your environment variables change a program's speed](examples/layout-bias).
 
-**Status: 0.2.1, early. CI verdicts are calibrated on GitHub's Linux runners; macOS runners are too noisy for small changes.** Each card is `cited` (its main claim was checked against the linked sources) or `unverified` (a lead, written without a checked source). [Verifying a card is a great first contribution](CONTRIBUTING.md).
+**Status: 0.3.0, early. CI verdicts are calibrated on GitHub's Linux runners; macOS runners are too noisy for small changes.** Each card is `cited` (its main claim was checked against the linked sources) or `unverified` (a lead, written without a checked source). [Verifying a card is a great first contribution](CONTRIBUTING.md).
 
 ## Try it in a minute
 
@@ -63,7 +63,7 @@ uvx benchsane doctor                    # is this machine fit to measure on?
 ```bash
 uvx benchsane doctor                 # Run with no install
 pipx install benchsane               # Or install it
-uvx benchsane@0.2.1 doctor           # Or pin it, as you should in shared tooling
+uvx benchsane@0.3.0 doctor           # Or pin it, as you should in shared tooling
 ```
 
 The core uses only the Python 3.10+ standard library, makes no network calls and sends no telemetry.
@@ -120,7 +120,7 @@ benchsane gives coding agents a Skill (how to measure, when not to quote a numbe
 **Codex:**
 
 ```bash
-codex mcp add benchsane -- uvx --python 3.12 --from "benchsane[mcp]==0.2.1" benchsane-mcp
+codex mcp add benchsane -- uvx --python 3.12 --from "benchsane[mcp]==0.3.0" benchsane-mcp
 benchsane install-skill --dir .agents/skills      # the Skill, for agents that read .agents/skills
 ```
 
@@ -131,7 +131,7 @@ benchsane install-skill --dir .agents/skills      # the Skill, for agents that r
   "mcpServers": {
     "benchsane": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.2.1", "benchsane-mcp"]
+      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.3.0", "benchsane-mcp"]
     }
   }
 }
@@ -169,7 +169,8 @@ The Action never needs a write token.
 ## Limits
 
 - **It costs CI time.** Each round runs your suite on both commits, so a job takes about two suite runs per round, for 10 or more rounds.
-- **It judges the median.** A change that only moves rare tail events (p99 latency) can leave the median unchanged.
+- **It judges the median.** A change that only moves rare tail events (p99 latency) can leave the median unchanged. Tail metrics are on the roadmap.
+- **It doesn't control the machine.** It detects and reports turbo, throttling, steal time, container throttling, clock-source switches, hybrid cores and GPU clock limits, and pairing cancels most of them; [MACHINE-STATE.md](docs/MACHINE-STATE.md) lists every source and what's yours to fix. GPU timing must be synchronized by your harness.
 - **Noisy runners raise the floor.** Shared runners don't break the false-alarm guarantee, but the smallest detectable change gets larger. `benchsane calibrate` tells you how large; dedicated runners do much better. macOS hosted runners are too noisy for small changes.
 - **No history or dashboards.** Pair it with Bencher, CodSpeed or github-action-benchmark's charts.
 - **Early.** 0.x: JSON schemas are versioned, but the CLI can still change between minor releases ([STABILITY.md](docs/STABILITY.md)). Most knowledge cards are unverified.
@@ -187,6 +188,8 @@ See [docs/USING-AT-WORK.md](docs/USING-AT-WORK.md). In short: pin a tag, keep re
 - [CI beyond GitHub](docs/CI.md): GitLab component, Jenkins, Forgejo, air-gapped
 - [Compared with github-action-benchmark, Bencher and CodSpeed](docs/COMPARISON.md), with an FAQ
 - [Calibration](docs/calibration/): measured false-alarm rates and power on GitHub runners
+- [Machine state](docs/MACHINE-STATE.md): clocks, turbo, thermal, hybrid cores, VMs, containers, GPUs, and what benchsane does about each
+- [Use cases](docs/USE-CASES.md): workloads, the hardware they run on, and what's covered
 - [Stability](docs/STABILITY.md): what is versioned and how it can change
 - [The framework](docs/FRAMEWORK.md): the measurement loop and the full configuration matrix
 - [Output formats](docs/OUTPUT-FORMATS.md): schemas, metric names, units and exports
