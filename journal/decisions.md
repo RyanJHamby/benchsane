@@ -158,6 +158,18 @@ Ryan's run of maintainer-setup.sh hung for over 20 minutes on the local pytest s
 
 On Ryan's Mac the suite passed (191) but coverage was 78.4%, against 83% on Linux. Nothing is missing on macOS. doctor.py (33% there) and capture.py read /proc, /sys and Linux tools, so those branches can't run on a Mac. The 82 floor was measured on Linux. The setup script would also have added `--cov` to every CI cell, including macOS, which would have turned CI red. Now the floor applies on Linux only, in CI (`${{ runner.os == 'Linux' && '--cov ...' }}`) and in the local check (`uname -s`). The test run itself is the same everywhere. I didn't lower the floor.
 
+## 2026-12-13 (pre-registration: held-out calibration run)
+
+The rates the README quotes come from run 48699042389, the same data the sign test was chosen on. Before Dec 19 they get a held-out check. This entry is committed and pushed before the run is dispatched, so its timestamp shows the plan was fixed first.
+
+- **Code:** the calibrate workflow (`.github/workflows/calibrate.yml`) on `main` at 169c5f9, dispatched once with the default `trials: 100`: 3 runner labels (ubuntu-latest, ubuntu-24.04-arm, macos-latest) × 10 shards, 100 A/A trials and 100 trials per planted effect (1, 2, 5, 10%) per shard, 30 interleaved base/head runs per trial. Raw data collection (`calibrate.run_trial`) is unchanged since 48699042389.
+- **Analysis, frozen:** `scripts/threshold_vs_paired.py` as it is at 169c5f9, unmodified, run on the downloaded artifacts: exact two-sided sign test at alpha 0.05 on the first 10 and all 30 pairs, and the threshold rows exactly as published. No reruns, and no shards dropped except ones with no artifact, which are reported.
+- **Intervals:** each rate gets a two-sided 95% Clopper-Pearson interval.
+- **Pass bars:** (1) on both Linux labels, the upper bound of the paired 10-run false-alarm rate is at most 5%; (2) each published Linux number (false alarms 1.5% / 2.0%; 10% slowdowns caught at 10 runs 75.5% / 81.0%; 5% slowdowns caught at 10 runs 28.2% on ubuntu-latest; 30 runs 100% and 85.6%; threshold rows 32.6% / 23.3% at 110%, 2.2% / 0.0% and 4.1% / 0.0% at 200%) lies inside the held-out interval.
+- **If a bar fails:** the docs quote the held-out value with its interval, the old number is labelled exploratory, and the miss is recorded here. If bar 1 fails, launch copy stops claiming a 5% false-alarm rate until the cause is understood.
+- macOS stays out of the threshold rows, as published.
+- **Correction, 2026-12-13 01:13 UTC (after dispatch):** `main` moved to 0c9e2be (PR 93) between writing this and dispatching, so run [49049675601](https://github.com/RyanJHamby/benchsane/actions/runs/49049675601) (dispatched 01:10:44 UTC, 11 s after this entry was pushed) ran at 0c9e2be. The only differences from 169c5f9 in code that the run or the analysis uses: `ab._run_once` gained a timeout and clearer start-up errors (off when no timeout is given, which is how `calibrate` calls it) and `bench.py` gained timeouts, even default round counts and unit formatting. `sign_p`, `calibrate.py`, the workflow and `scripts/threshold_vs_paired.py` are unchanged. The analysis and pass bars above stand as written.
+
 ## 2026-12-13 (amendment to the held-out pre-registration, before any held-out data was downloaded)
 
 Committed while run 49049675601 is still running and before any of its artifacts were downloaded or looked at.
