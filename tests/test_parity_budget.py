@@ -130,13 +130,25 @@ def test_cli_parity_exit_codes(repo, tmp_path, capsys, monkeypatch):
 
 
 def test_budget_spends_the_time_and_stops_between_pairs(tmp_path):
+    """The stopping rule, checked from the run log rather than total wall time (which also counts the worktree
+    teardown and machine-state reads after measuring, which the budget doesn't cover): a pair starts only while the
+    slowest pair so far would still finish inside the budget, so measuring ends within one pair of the budget, and
+    it doesn't stop while a whole pair still fits."""
     repo = make_repo(tmp_path, sleep=0.05)
-    t0 = time.time()
-    r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", seed=1, repo=str(repo), budget_minutes=0.05)
-    took = time.time() - t0
-    d = r["design"]
+    log: list = []
+    t0 = time.monotonic()
+    r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", seed=1, repo=str(repo), budget_minutes=0.05,
+                        log=log)
+    d, budget = r["design"], 0.05 * 60
     assert d["budget_minutes"] == 0.05 and d["blocks"] % 2 == 0 and d["blocks"] >= 2
-    assert took < 0.05 * 60 + 1.5  # it stops before a pair that would overrun, so it ends near the 3 s budget
+    measure = [e for e in log if e["phase"] == "measure"]
+    assert len(measure) == 2 * d["blocks"]
+    first_run = min(e["monotonic_start"] for e in log)  # after the budget's own clock started (worktrees come first)
+    ends = [max(e["monotonic_end"] for e in measure if e["block"] in (b, b + 1)) for b in range(0, d["blocks"], 2)]
+    starts = [min(e["monotonic_start"] for e in measure)] + ends[:-1]
+    pair = max(e - s for s, e in zip(starts, ends))
+    assert ends[-1] - first_run <= budget + pair  # never starts a pair that the slowest so far says would overrun
+    assert ends[-1] - t0 >= budget - pair - 0.5  # and stops only when the next pair wouldn't fit
     assert d["measure_seconds"] > 0 and d["measure_seconds"] <= r["elapsed_seconds"]
 
 
