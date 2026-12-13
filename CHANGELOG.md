@@ -14,15 +14,13 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - Times in summaries use a readable unit (850.5 µs, not 0.0008505 s).
 - The default round count is even, and `max-minutes` stops only after a whole base-first/PR-first pair, so counterbalancing is always complete. An odd default rounds up by one (a 2-benchmark suite now gets 12 rounds, not 11).
 - `docs/OUTPUT-FORMATS.md` lists what exit code 1 means for each command.
+- `googlecpp`: output written with `--benchmark_report_aggregates_only=true` (only mean/median/stddev/cv rows) aborted with "no googlecpp benchmark results found". It now reads each benchmark's median aggregate. Rows with `error_occurred` (skipped benchmarks) are ignored instead of read as 0.
+- `benchmarkjs`: lines with text after the sample count, such as `... (96 runs sampled) Time: 10.67us`, are now read; before, a suite that printed them reported no benchmarks.
 
 ### Changed
 - The GitHub Action no longer pip-installs benchsane. It runs from the Action's own checkout (benchsane is standard-library only), so a run downloads nothing: no build backend fetched from PyPI on every run, and it works on air-gapped and GHES runners and on system Pythons that refuse pip installs (PEP 668). Each step runs benchsane from the checkout through a shell function, and nothing is written to `GITHUB_ENV` or `GITHUB_PATH`. It now stops with a clear error when `python3` is older than 3.10.
 - Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (22 to 34 suite runs per job at the defaults, depending on suite size) and the measured detection rates up front.
 - `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.
-
-### Fixed
-- `googlecpp`: output written with `--benchmark_report_aggregates_only=true` (only mean/median/stddev/cv rows) aborted with "no googlecpp benchmark results found". It now reads each benchmark's median aggregate. Rows with `error_occurred` (skipped benchmarks) are ignored instead of read as 0.
-- `benchmarkjs`: lines with text after the sample count, such as `... (96 runs sampled) Time: 10.67us`, are now read; before, a suite that printed them reported no benchmarks.
 
 ## 0.3.0 - 2026-12-18
 
