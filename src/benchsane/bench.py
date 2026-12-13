@@ -425,6 +425,9 @@ def _fmt(v: float, unit: str) -> str:
     return f"{v:.4g} {unit}"
 
 
+DETECTABLE_ROWS = 10
+
+
 def render(r: dict[str, Any]) -> str:
     c, d = r["counts"], r["design"]
     what = "base against itself (A/A)" if r["mode"] == "aa" else f"base {r['refs']['base'][:10]} vs PR {r['refs']['head'][:10]}"
@@ -434,7 +437,7 @@ def render(r: dict[str, Any]) -> str:
     lines = [head, "", "| Benchmark | Base | PR | Change | Interval | Verdict |", "|---|---:|---:|---:|---:|---|"]
     for b in sorted(r["benchmarks"], key=lambda x: (order[x["verdict"]], x["name"])):
         sign = -1 if b["bigger_is_better"] else 1
-        chg = (b["ratio"] - 1) * 100 * sign  # report the change in the unit's own direction
+        chg = (b["ratio"] ** sign - 1) * 100  # the change in the unit's own direction, on the same scale as the interval
         lo, hi = sorted(((b["ci"][0] ** sign) - 1, (b["ci"][1] ** sign) - 1))
         lines.append(f"| `{b['name']}` | {_fmt(b['base_median'], b['unit'])} | {_fmt(b['head_median'], b['unit'])} | {chg:+.1f}% | "
                      f"{lo * 100:+.1f}% to {hi * 100:+.1f}% | {b['verdict']} |")
@@ -446,8 +449,14 @@ def render(r: dict[str, Any]) -> str:
                   f"suite-wide false-alarm rate." + (f" {z['undetectable']} benchmark(s) are too noisy to flag even a 2x change."
                                                       if z["undetectable"] else ""),
                   "", "| Benchmark | Smallest change caught 80% of the time |", "|---|---:|"]
-        for n, v in sorted(z["benchmarks"].items(), key=lambda kv: (kv[1] is None, kv[1] or 0, kv[0])):
+        # Noisiest first: those are the ones to fix. A long suite lists only the top DETECTABLE_ROWS here; bench.json has all.
+        ranked = sorted(z["benchmarks"].items(), key=lambda kv: (kv[1] is not None, -(kv[1] or 0), kv[0]))
+        for n, v in ranked[:DETECTABLE_ROWS]:
             lines.append(f"| `{n}` | {'not detectable' if v is None else f'{v * 100:.1f}%'} |")
+        if len(ranked) > DETECTABLE_ROWS:
+            rest = ranked[DETECTABLE_ROWS][1]
+            bound = "some not detectable" if rest is None else f"each at or under {rest * 100:.1f}%"
+            lines.append(f"| {len(ranked) - DETECTABLE_ROWS} more, {bound} | see `detectable` in bench.json |")
         lines += ["", f"Estimated by resampling the {z['noise_pairs']} A/A pairs per benchmark; with few pairs this is rough, "
                   "so treat it as a guide and re-measure with more runs."]
     par = r.get("parity")

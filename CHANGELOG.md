@@ -33,6 +33,8 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `docs/OUTPUT-FORMATS.md` lists what exit code 1 means for each command.
 - `googlecpp`: output written with `--benchmark_report_aggregates_only=true` (only mean/median/stddev/cv rows) aborted with "no googlecpp benchmark results found". It now reads each benchmark's median aggregate. Rows with `error_occurred` (skipped benchmarks) are ignored instead of read as 0.
 - `benchmarkjs`: lines with text after the sample count, such as `... (96 runs sampled) Time: 10.67us`, are now read; before, a suite that printed them reported no benchmarks.
+- `bench` reports for bigger-is-better units (benchmark.js ops/sec, `customBiggerIsBetter`) showed a Change outside its own interval, such as `-27.3%` next to `-23.7% to -21.2%`: the time ratio's change with its sign flipped. Change is now on the interval's scale (`-21.5%`). Verdicts and bench.json were not affected.
+- The "Detectable on this runner" table lists the 10 noisiest benchmarks first and summarizes the rest; a 73-benchmark suite printed all 73 rows. bench.json still has every value.
 
 ### Changed
 - Launch numbers now come from the pre-registered held-out calibration run 49049675601 (README, llms.txt, COMPARISON): 10 rounds on ubuntu-latest, 2.4% false alarms [1.5, 3.6], 81.3% of 10% slowdowns caught. The exploratory run's numbers stay registered under `exploratory_` keys and are shown side by side in docs/calibration/README.md. `scripts/reproduce.sh` checks every registered run and that the docs record each script's output verbatim (it found the METHODOLOGY table's rows out of the script's order, now fixed).
