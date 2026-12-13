@@ -115,3 +115,23 @@ def test_block_records_sign_interval_and_bootstrap_blocks_still_verify(tmp_path)
     mislabelled = copy.deepcopy(boot_block)
     mislabelled["comparison"]["ci"]["method"] = "sign_test_exact"  # same numbers, wrong method: recompute disagrees
     assert not evidence.verify(mislabelled, boot)["ok"]
+
+
+def test_edited_claim_sentence_is_caught(tmp_path):
+    """The sentence is what people quote: changing its number must fail, with or without samples."""
+    result, env, _ = make(tmp_path)
+    block = evidence.from_result(result, env)
+    assert evidence.verify(block, result)["ok"]
+    tampered = copy.deepcopy(block)
+    c = tampered["comparison"]
+    # Keep the numbers, change only the words people read (e.g. "6.2% slower" -> "16.2% slower").
+    tampered["claim"] = tampered["claim"].replace("No detectable difference between candidate and baseline",
+                                                  "Candidate is 16.2% slower than baseline", 1)
+    if tampered["claim"] == block["claim"]:  # this run produced a different verdict phrase
+        tampered["claim"] = "1" + tampered["claim"]
+    for res in (None, result):
+        report = evidence.verify(tampered, res)
+        assert not report["ok"] and any("claim sentence" in p for p in report["problems"]), (c["verdict"], report)
+    widened = copy.deepcopy(block)
+    widened["claim"] = widened["claim"].replace("% CI ", "% CI -9", 1)
+    assert not evidence.verify(widened)["ok"]

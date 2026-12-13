@@ -64,7 +64,8 @@ def _go(text: str) -> list[Bench]:
 
 def _benchmarkjs(text: str) -> list[Bench]:
     # fib(20) x 11,465 ops/sec ±1.12% (91 runs sampled)
-    rx = re.compile(r"^ x ([0-9,.]+)\s+(\S+)\s+(?:±|\+-)[^%]+% \((\d+) runs sampled\)\s*$")
+    # Some suites print more after the sample count ("... (96 runs sampled) Time: 10.67us"); that tail is ignored.
+    rx = re.compile(r"^ x ([0-9,.]+)\s+(\S+)\s+(?:±|\+-)[^%]+% \((\d+) runs sampled\)(?:\s.*)?$")
     out = []
     for line in text.splitlines():
         i = line.rfind(" x ")
@@ -89,12 +90,14 @@ def _googlecpp(text: str) -> list[Bench]:
         data = json.loads(text)
     except json.JSONDecodeError as e:
         raise ValueError(f"googlecpp output must be the JSON written by --benchmark_format=json: {e}") from e
-    out = []
-    for b in data["benchmarks"]:
-        if b.get("run_type") == "aggregate":
-            continue  # with --benchmark_repetitions, keep the per-repetition rows, not mean/median/stddev rows
-        out.append({"name": b["name"], "value": b["real_time"], "unit": f"{b['time_unit']}/iter", "bigger_is_better": False})
-    return out
+    rows = [b for b in data["benchmarks"] if not b.get("error_occurred")]
+    # With --benchmark_repetitions, keep the per-repetition rows, not the mean/median/stddev/cv rows. Under
+    # --benchmark_report_aggregates_only there are no per-repetition rows, so read each run's median instead.
+    runs = [b for b in rows if b.get("run_type") != "aggregate"]
+    if not runs:
+        runs = [dict(b, name=b.get("run_name", b["name"])) for b in rows
+                if b.get("aggregate_name") == "median" and b.get("aggregate_unit", "time") == "time"]
+    return [{"name": b["name"], "value": b["real_time"], "unit": f"{b['time_unit']}/iter", "bigger_is_better": False} for b in runs]
 
 
 _CATCH_UNIT = r"(ns|us|µs|ms|s)"
@@ -147,7 +150,12 @@ def parse(tool: str, text: str) -> list[Bench]:
     """Benchmarks in `text` as written by `tool`. Raises ValueError for an unknown tool or output with no benchmarks."""
     if tool not in _PARSERS:
         raise ValueError(f"unknown tool {tool!r}; one of {', '.join(TOOLS)}")
-    found = _PARSERS[tool](text)
+    try:
+        found = _PARSERS[tool](text)
+    except (KeyError, IndexError, TypeError, AttributeError) as e:
+        # Valid JSON (or text) in the wrong shape: say what was missing instead of a traceback.
+        raise ValueError(f"{tool} output isn't in the expected shape (missing or wrong field: {e}); "
+                         f"check that the benchmark command writes {tool}'s format") from None
     if not found:
         raise ValueError(f"no {tool} benchmark results found in the output")
     # A name printed more than once (go test -count=N, Google Benchmark repetitions) becomes its median.

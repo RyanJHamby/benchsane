@@ -47,7 +47,7 @@ the better choice: tango and zenbench, for instance, measure inside one process 
 
 ## When to use which
 
-- **You want PR checks with a known false-alarm rate, with nothing to host:** benchsane. It measures base and PR in the same job, so a faster or slower runner affects both sides equally. The cost is CI time: about 22 suite runs per job at the defaults. [Measured false-alarm and detection rates on GitHub runners](calibration/threshold-vs-paired.md).
+- **You want PR checks with a known false-alarm rate, with nothing to host:** benchsane. It measures base and PR in the same job, so a faster or slower runner affects both sides equally. The cost is CI time: 22 to 34 suite runs per job at the defaults, depending on suite size. [Measured false-alarm and detection rates on GitHub runners](calibration/threshold-vs-paired.md).
 - **You want long-term history and dashboards:** Bencher or CodSpeed, or github-action-benchmark's charts. benchsane doesn't store history; pair it with one of them.
 - **You need stable numbers for very small CPU-bound changes:** CodSpeed's CPU simulation doesn't depend on runner speed. It leaves out system calls, so I/O-heavy code is better measured by wall time.
 - **You already use github-action-benchmark:** keep your `tool` and `output-file-path`, move the benchmark command into `run`, and add `fetch-depth: 0`. benchsane keeps no history and posts no comments, and it doesn't read `jmh`, `benchmarkdotnet`, `julia` or `benchmarkluau` output yet. See [MIGRATING.md](MIGRATING.md). You can keep github-action-benchmark for the charts and use benchsane for the PR verdict.
@@ -59,7 +59,7 @@ the better choice: tango and zenbench, for instance, measure inside one process 
 
 **How does benchsane avoid that?** It runs the base and the PR alternately in the same job, several times, and judges each benchmark on the paired differences. Shared slowdowns cancel out. With 10 paired runs it raised false alarms on 1.5% of unchanged benchmarks and caught 75.5% of real 10% slowdowns and 28.2% of real 5% slowdowns on the same runners. At 30 runs it caught all of the 10% slowdowns and 85.6% of the 5% ones. At a similar false-alarm rate (2.2%), github-action-benchmark's default 200% threshold caught 4.1% of the 10% slowdowns.
 
-**What does it cost?** CI time. Each round runs the suite once on each commit, so 10 rounds plus a warm-up round is about 22 suite runs per job. `max-minutes` caps it; running only a subset of benchmarks, or running on a label or nightly, keeps it affordable.
+**What does it cost?** CI time. Each round runs the suite once on each commit, so the default 10 to 16 rounds (more for suites with more benchmarks) plus a warm-up round is 22 to 34 suite runs per job. `max-minutes` caps it; running only a subset of benchmarks, or running on a label or nightly, keeps it affordable.
 
 **Is a benchmark regression a statistical question?** Yes: "is the PR slower, or did it run on a slower moment?". benchsane answers with an interval and a family-wise error rate across the whole suite. [Methodology](METHODOLOGY.md).
 

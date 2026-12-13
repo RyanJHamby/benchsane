@@ -92,6 +92,27 @@ def _close(x, y):
     return math.isclose(x, y, rel_tol=TOL, abs_tol=TOL)
 
 
+def _claim_problems(block):
+    """The claim sentence is what people read and quote, so it must say what the numbers say. Rebuild its
+    verdict phrase and interval from the block's comparison and require both, verbatim."""
+    c, text = block["comparison"], block.get("claim")
+    if not isinstance(text, str) or not text:
+        return ["claim sentence is missing"]
+    full = dict(c, ci=dict(c["ci"], change_percent_lower=(c["ci"]["ratio_lower"] - 1) * 100,
+                           change_percent_upper=(c["ci"]["ratio_upper"] - 1) * 100))
+    # The claim was rendered with the full comparison; the block keeps the same numbers, so the same
+    # formatter reproduces the sentence's start (verdict and effect) and its interval exactly.
+    expected = formats.claim(full)
+    head = expected.split(" in median ")[0]
+    interval = expected.split(" (", 1)[1].split(";")[0]
+    out = []
+    if not text.startswith(head):
+        out.append(f"claim sentence doesn't match the numbers: expected it to start {head!r}")
+    if interval not in text:
+        out.append(f"claim sentence's interval doesn't match the numbers: expected {interval!r}")
+    return out
+
+
 def verify(block, result=None):
     """Check a block. Without samples: structure and internal consistency. With samples.json: recompute it.
 
@@ -119,6 +140,7 @@ def verify(block, result=None):
             problems.append(f"direction {c['direction']!r} isn't supported by v0")
         if not (0 < c["ci"]["level"] < 1):
             problems.append("interval level must be between 0 and 1")
+        problems += _claim_problems(block)
     except (KeyError, TypeError) as e:
         problems.append(f"comparison is malformed: {e}")
     n = block["design"].get("blocks")
