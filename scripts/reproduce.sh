@@ -60,6 +60,8 @@ if digest != ds["sha256"]:
 numbers = {k: n for k, n in reg["numbers"].items() if n["dataset"] == name}
 outputs = {s: open(os.path.join(out, os.path.basename(s).replace(".py", ".txt"))).read() for s in {n["script"] for n in numbers.values()}}
 for key, n in numbers.items():
+    if n["value"] not in "".join(n["match"]):  # the registered value must be the one the fresh output shows
+        problems.append(f"{key}: value {n['value']} isn't part of its match text")
     text, pos = outputs[n["script"]], 0
     for part in n["match"][1:] if n["match"][0].startswith("## Raw output:") else n["match"]:  # section headers live in the doc only
         i = text.find(part, pos)
