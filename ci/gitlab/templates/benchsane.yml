@@ -9,8 +9,10 @@
 #         output-file-path: output.txt
 #         image: golang:1.23            # any image with your toolchain and python3 >= 3.10
 #
-# Air-gapped: copy this file into your own component project and set `install` to a mirror,
-# e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.3.0".
+# benchsane is standard-library Python, so by default the job runs it from a shallow clone of the release tag
+# instead of pip-installing it. That works on images whose system Python refuses pip installs (PEP 668:
+# Debian, Ubuntu, golang:*) and on images with no pip at all. Air-gapped: point `install` at a mirror of the
+# repository, or at your package index, e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.3.0".
 spec:
   inputs:
     tool:
@@ -40,8 +42,8 @@ spec:
     job-name:
       default: benchsane
     install:
-      description: "How to install benchsane in the job"
-      default: "python3 -m pip install --quiet benchsane==0.3.0"
+      description: "How to get benchsane in the job; it is then run as python3 -m benchsane"
+      default: "git clone --quiet --depth 1 --branch v0.3.0 https://github.com/RyanJHamby/benchsane.git /tmp/benchsane && export PYTHONPATH=/tmp/benchsane/src"
 ---
 "$[[ inputs.job-name ]]":
   stage: $[[ inputs.stage ]]
@@ -59,6 +61,7 @@ spec:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
+    - python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || { echo "benchsane needs python3 >= 3.10 in the image (found $(python3 --version 2>&1))"; exit 1; }
     - $[[ inputs.install ]]
     - rm -rf benchsane-run
     - git fetch --quiet origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
@@ -67,7 +70,7 @@ spec:
     - if [ -n "$BENCHSANE_SETUP" ]; then set -- "$@" --setup "$BENCHSANE_SETUP"; fi
     - if [ -n "$BENCHSANE_RUNS" ]; then set -- "$@" --runs "$BENCHSANE_RUNS"; fi
     - if [ "$BENCHSANE_FAIL" = "true" ]; then set -- "$@" --fail-on-regression; fi
-    - benchsane bench "$@"
+    - python3 -m benchsane bench "$@"
   after_script:
     - cat benchsane-run/summary.md 2>/dev/null || true
   artifacts:

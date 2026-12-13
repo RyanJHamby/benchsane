@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Load and search knowledge cards. Bundled cards ship in the package; extra directories
 (BENCHSANE_KB_PATH, os.pathsep separated, or --kb-dir) add private overlays without a fork."""
 from __future__ import annotations

@@ -157,3 +157,33 @@ Ryan's run of maintainer-setup.sh hung for over 20 minutes on the local pytest s
 ## 2026-12-12 (agent/coverage-linux-only)
 
 On Ryan's Mac the suite passed (191) but coverage was 78.4%, against 83% on Linux. Nothing is missing on macOS. doctor.py (33% there) and capture.py read /proc, /sys and Linux tools, so those branches can't run on a Mac. The 82 floor was measured on Linux. The setup script would also have added `--cov` to every CI cell, including macOS, which would have turned CI red. Now the floor applies on Linux only, in CI (`${{ runner.os == 'Linux' && '--cov ...' }}`) and in the local check (`uname -s`). The test run itself is the same everywhere. I didn't lower the floor.
+
+## 2026-12-13 (pre-registration: held-out calibration run)
+
+The rates the README quotes come from run 48699042389, the same data the sign test was chosen on. Before Dec 19 they get a held-out check. This entry is committed and pushed before the run is dispatched, so its timestamp shows the plan was fixed first.
+
+- **Code:** the calibrate workflow (`.github/workflows/calibrate.yml`) on `main` at 169c5f9, dispatched once with the default `trials: 100`: 3 runner labels (ubuntu-latest, ubuntu-24.04-arm, macos-latest) × 10 shards, 100 A/A trials and 100 trials per planted effect (1, 2, 5, 10%) per shard, 30 interleaved base/head runs per trial. Raw data collection (`calibrate.run_trial`) is unchanged since 48699042389.
+- **Analysis, frozen:** `scripts/threshold_vs_paired.py` as it is at 169c5f9, unmodified, run on the downloaded artifacts: exact two-sided sign test at alpha 0.05 on the first 10 and all 30 pairs, and the threshold rows exactly as published. No reruns, and no shards dropped except ones with no artifact, which are reported.
+- **Intervals:** each rate gets a two-sided 95% Clopper-Pearson interval.
+- **Pass bars:** (1) on both Linux labels, the upper bound of the paired 10-run false-alarm rate is at most 5%; (2) each published Linux number (false alarms 1.5% / 2.0%; 10% slowdowns caught at 10 runs 75.5% / 81.0%; 5% slowdowns caught at 10 runs 28.2% on ubuntu-latest; 30 runs 100% and 85.6%; threshold rows 32.6% / 23.3% at 110%, 2.2% / 0.0% and 4.1% / 0.0% at 200%) lies inside the held-out interval.
+- **If a bar fails:** the docs quote the held-out value with its interval, the old number is labelled exploratory, and the miss is recorded here. If bar 1 fails, launch copy stops claiming a 5% false-alarm rate until the cause is understood.
+- macOS stays out of the threshold rows, as published.
+- **Correction, 2026-12-13 01:13 UTC (after dispatch):** `main` moved to 0c9e2be (PR 93) between writing this and dispatching, so run [49049675601](https://github.com/RyanJHamby/benchsane/actions/runs/49049675601) (dispatched 01:10:44 UTC, 11 s after this entry was pushed) ran at 0c9e2be. The only differences from 169c5f9 in code that the run or the analysis uses: `ab._run_once` gained a timeout and clearer start-up errors (off when no timeout is given, which is how `calibrate` calls it) and `bench.py` gained timeouts, even default round counts and unit formatting. `sign_p`, `calibrate.py`, the workflow and `scripts/threshold_vs_paired.py` are unchanged. The analysis and pass bars above stand as written.
+
+## 2026-12-13 (amendment to the held-out pre-registration, before any held-out data was downloaded)
+
+Committed while run 49049675601 is still running and before any of its artifacts were downloaded or looked at.
+
+- **Secondary analyses added:** Wilcoxon signed-rank and a one-sample t-test on the paired log-ratios, and Mann-Whitney U on the unpaired samples, scored by `scripts/method_comparison.py` exactly as committed in 5d9b4ab (PR 99). They get the same pass bars as the primary analysis: on both Linux labels, the 10-run false-alarm rate's Clopper-Pearson 95% upper bound is at most 5%. Their power at 10 runs on 5% and 10% slowdowns is reported with intervals next to the sign test's. These analyses don't change the method the held-out run tests: the sign test stays primary.
+- **Why:** run 48699042389 showed these tests with more power at 10 runs (ubuntu-latest, 5% slowdowns: 45–53% vs 28.2%) and false alarms within 5%. That came from the same data that picked the sign test, so only held-out data can confirm it.
+- **Blind scoring:** the primary analysis is also run through `scripts/blind_score.py` (this commit): trials are shuffled under random ids with runner and kind removed, called, and only then joined to the key. On run 48699042389 it reproduced every published sign-test rate exactly. The frozen `scripts/threshold_vs_paired.py` still produces the threshold rows; those compare values from different jobs, so they get no exact interval and are compared by value, reported as such.
+
+## 2026-12-13 (held-out result, run 49049675601)
+
+Scored at 04:15 UTC, as pre-registered and amended. The full scorecard and raw outputs are in docs/calibration/holdout-49049675601.md.
+
+- **Bar 1 passed.** The paired 10-run false-alarm upper bound is 3.6% on ubuntu-latest and 2.5% on arm. The 5% false-alarm claim stands.
+- **Bar 2 failed on ubuntu-latest, 4 of 7 numbers.** Three published detection rates were too low: 28.2% → 37.8% [34.8, 40.9] for 5% at 10 runs, 75.5% → 81.3% for 10% at 10 runs, and 85.6% → 91.4% for 5% at 30 runs. The published false-alarm rate of 1.5% sits just below the held-out interval [1.54, 3.6]. All arm numbers are inside. Following the plan, the docs will quote the held-out values with intervals and label the run-48699042389 values exploratory. That edit waits for the open docs PRs (96, 98, 99) so it doesn't conflict with them.
+- **Threshold rows, by value:** 110% against another job's value fired 20.5% / 26.7% (published 32.6% / 23.3%). The 200% default caught 1.0% / 0.0% of 10% slowdowns. The direction is the same, and the size depends on the run.
+- **Secondary methods fail bar 1 on ubuntu-latest** (Wilcoxon 5.4%, t 5.5%, Mann-Whitney 5.1%, bootstrap 6.5%; each upper bound is above 5%). The sign test stays the default on held-out evidence, not only on priors.
+- **Correction before scoring:** blind_score.py's Clopper-Pearson continued fraction had swapped odd and even terms, which made intervals about 0.04 points too narrow at n = 1000. It is replaced by exact binomial tails, with a test against scipy values. The calls are unchanged. The bug was found because its intervals disagreed with method_comparison.py's scipy ones on the same counts.

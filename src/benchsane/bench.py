@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Run a repository's own benchmark suite on two git refs, interleaved, and say which changes are real.
 
 This is the drop-in upgrade path for github-action-benchmark users: the same `tool` names and output
@@ -116,10 +117,13 @@ def _run_suite(cmd: str, cwd: str, output: str, tool: str, timeout: float | None
     try:
         _out, err = proc.communicate(timeout=timeout or None)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)  # the whole group: the shell and the suite it started
-        except (ProcessLookupError, PermissionError):
-            pass
+        if sys.platform == "win32":
+            proc.kill()
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)  # the whole group: the shell and the suite it started
+            except (ProcessLookupError, PermissionError):
+                pass
         proc.communicate()
         raise RuntimeError(f"benchmark command ran longer than {timeout:g} s in {cwd} and was stopped; "
                            "raise --timeout (Action: timeout) if a single suite run really takes this long") from None
