@@ -34,6 +34,10 @@ Each benchmark gets a parity verdict next to its usual change verdict:
 
 The suite is `within` only when every benchmark is; otherwise it is `not-shown`, with counts. `--fail-unless-parity`
 exits 5 unless the suite is `within`. `--fail-on-regression` is checked first and keeps exit 3.
+A base benchmark that wasn't compared also keeps the suite `not-shown`: one the PR removed or renamed, one missing
+from some runs, or one that reported zero. Otherwise deleting the slow benchmark would show parity. `bench.json` lists
+every name under `coverage` (`compared`, `only_base`, `only_head`, `intermittent`, `nonpositive`), the summary names the
+ones left out, and the suite `parity` carries `unmeasured`. New benchmarks that exist only in the PR don't block it.
 `bench.json` carries `parity` on each benchmark and for the suite, and `design.margin` (`benchsane schema bench`).
 
 ## The test, and its error rate

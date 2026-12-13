@@ -48,7 +48,7 @@ round. Set the trigger to `pull_request`. A full example is in [action/bench.wor
 
 | github-action-benchmark | benchsane | Notes |
 |---|---|---|
-| `tool` | `tool` | `cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `customSmallerIsBetter`, `customBiggerIsBetter`. Not yet: `julia`, `benchmarkdotnet`, `jmh`, `benchmarkluau`. Rust criterion: `cargo bench -- --output-format bencher` (the libtest bench format; criterion's default output isn't parsed). |
+| `tool` | `tool` | All twelve: `cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `julia`, `jmh`, `benchmarkdotnet`, `benchmarkluau`, `customSmallerIsBetter`, `customBiggerIsBetter` ([INPUT-FORMATS.md](INPUT-FORMATS.md) lists where benchsane reads a different number). Rust criterion: `cargo bench -- --output-format bencher` (the libtest bench format; criterion's default output isn't parsed). |
 | `output-file-path` | `output-file-path` | Relative to the repository root. |
 | (a `run:` step before the action) | `run` | Must write `output-file-path`. |
 | `fail-on-alert` | `fail-on-alert` or `fail-on-regression` | Fails the job if any benchmark is reliably slower by at least `min-effect`. |
