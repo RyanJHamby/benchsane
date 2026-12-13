@@ -17,3 +17,5 @@ bench/runs/
 .env.*
 !.env.example
 .claude/settings.local.json
+
+pinned-datasets/
