@@ -60,6 +60,7 @@ spec:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - $[[ inputs.install ]]
+    - rm -rf benchsane-run
     - git fetch --quiet origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
     - BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
     - set -- --tool "$BENCHSANE_TOOL" --run "$BENCHSANE_RUN" --output "$BENCHSANE_OUTPUT" --base "$BASE" --head HEAD --min-effect "$BENCHSANE_MIN_EFFECT" --out benchsane-run

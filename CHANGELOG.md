@@ -5,6 +5,8 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- Run records: `bench --out DIR` also writes `manifest.json` (`benchsane.run/v1`), each raw suite output under `blobs/sha256/`, and `SHA256SUMS`. The manifest ties the run to its CI job, commit and tree SHAs, lockfile hashes, cgroup limits, instance type and per-run timestamps and exit codes; environment values are hashed except an allowlist, and credential-like names are kept by name only. `run_id` is the sha256 of the RFC 8785 canonical manifest, shown as `bsr_…` in the summary.
+- `benchsane verify DIR` checks a run directory: hashes, run id, raw outputs re-parsed and verdicts recomputed. Exit 1 names each problem. `benchsane schema run` prints the manifest schema.
 - `--timeout` on `bench` and `check` (default 3600 s per suite or command run) and on `ab` (off by default). A hung run is stopped with its whole process group and the job fails with a message, instead of sitting until the CI job's own limit.
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 
@@ -18,6 +20,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `benchmarkjs`: lines with text after the sample count, such as `... (96 runs sampled) Time: 10.67us`, are now read; before, a suite that printed them reported no benchmarks.
 
 ### Changed
+- `bench --out` refuses a directory that already holds a run (exit 2). The Action and the GitLab, Forgejo and Jenkins examples clear their run directory first.
 - The GitHub Action no longer pip-installs benchsane. It runs from the Action's own checkout (benchsane is standard-library only), so a run downloads nothing: no build backend fetched from PyPI on every run, and it works on air-gapped and GHES runners and on system Pythons that refuse pip installs (PEP 668). Each step runs benchsane from the checkout through a shell function, and nothing is written to `GITHUB_ENV` or `GITHUB_PATH`. It now stops with a clear error when `python3` is older than 3.10.
 - Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (22 to 34 suite runs per job at the defaults, depending on suite size) and the measured detection rates up front.
 - `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.

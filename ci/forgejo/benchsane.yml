@@ -11,6 +11,7 @@ jobs:
           fetch-depth: 0
       - run: python3 -m pip install --quiet benchsane==0.3.0
       - run: |
+          rm -rf benchsane-run
           benchsane bench \
             --tool go \
             --run "go test -bench . -run '^$' > output.txt" \
