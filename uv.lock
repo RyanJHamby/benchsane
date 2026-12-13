@@ -131,7 +131,7 @@ mcp = [
 requires-dist = [
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6" },
     { name = "jsonschema", marker = "extra == 'dev'", specifier = ">=4" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.2,<3" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.10,<3" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },

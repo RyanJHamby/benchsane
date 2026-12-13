@@ -33,6 +33,7 @@
     "correction": {"const": "holm"},
     "max_minutes": {"type": ["number", "null"]},
     "min_blocks": {"type": "integer", "minimum": 2, "description": "fewest blocks at which a fully consistent change can pass Holm"},
+    "python_src_path": {"type": "boolean", "description": "a src-layout Python project: each side ran with its own src/ first on PYTHONPATH"},
     "margin": {"type": ["number", "null"], "exclusiveMinimum": 0, "exclusiveMaximum": 1, "description": "parity margin as a fraction (--margin); null when parity wasn't tested"},
     "budget_minutes": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "time budget (--budget-minutes); null for a fixed run count"},
     "measure_seconds": {"type": "number", "minimum": 0, "description": "wall time of the measured blocks, after worktrees, setup and warm-up"}

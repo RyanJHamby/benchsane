@@ -38,6 +38,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `docs/OUTPUT-FORMATS.md` lists what exit code 1 means for each command.
 - `googlecpp`: output written with `--benchmark_report_aggregates_only=true` (only mean/median/stddev/cv rows) aborted with "no googlecpp benchmark results found". It now reads each benchmark's median aggregate. Rows with `error_occurred` (skipped benchmarks) are ignored instead of read as 0.
 - `benchmarkjs`: lines with text after the sample count, such as `... (96 runs sampled) Time: 10.67us`, are now read; before, a suite that printed them reported no benchmarks.
+- `bench` on a src-layout Python project (`src/<package>` plus `pyproject.toml`, `setup.py` or `setup.cfg`) could compare the main checkout's code with itself: an editable install made in the main checkout points every worktree's imports back at the main checkout, so a real slowdown read as no change. `bench` now puts each worktree's `src/` first on `PYTHONPATH` for `setup` and the suite, records `design.python_src_path`, says so in the report, and hints at building in `setup` if the import then fails.
 
 ### Changed
 - The README and llms.txt now say that a suite catches less per benchmark than a single benchmark does, using held-out rates from `scripts/parity_rates.py` (10% slowdowns at the defaults on ubuntu-latest: 67.9% in a 10-benchmark suite, 62.7% in a 40-benchmark suite). They're registered in numbers.json, and the full output is recorded in PARITY.md.
