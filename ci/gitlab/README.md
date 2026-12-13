@@ -25,7 +25,7 @@ include:
 | `min-effect` | `0.01` | Smallest change that counts |
 | `fail-on-regression` | `true` | Fail the job if any benchmark is slower |
 | `stage`, `job-name` | `test`, `benchsane` | Where the job goes |
-| `install` | `pip install benchsane==<version>` | Change to use an internal package index |
+| `install` | shallow clone of the release tag, run with `python3 -m benchsane` (no pip, so PEP 668 images work) | Point at a mirror of the repository, or `pip install --index-url ... benchsane==<version>` |
 
 The report is attached to the job as the `benchsane report` artifact. benchsane is standard-library
 Python with no network calls and no telemetry, so it runs on self-managed and air-gapped GitLab.

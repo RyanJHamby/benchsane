@@ -113,7 +113,7 @@ the exact sign interval by `scripts/methodology_table.py` (its output, verbatim)
 | ubuntu-24.04-arm | 5/1000 (0.5%) | 90.1% (effective 4.6%) | 4.1% |
 | macos-latest | 6/900 (0.7%) | 39.9% (effective 3.9%) | 7.4% |
 
-The gates were a false-alarm rate at 99% of ≤ 1% and at least 80% power at a 5% planted effect. Both Linux
+The planted 5% slows the loop; process start-up isn't slowed, so the change in wall time is a little smaller (about 4.5%). The gates were a false-alarm rate at 99% of ≤ 1% and at least 80% power at a 5% planted effect. Both Linux
 runner types pass. macOS fails the power gate, so `check` withholds accusing verdicts there unless the
 host supplies its own passing calibration. The workload was a CPU-bound loop in a fresh process. Other
 workload shapes can behave differently, so calibrate your own runner with your own suite.

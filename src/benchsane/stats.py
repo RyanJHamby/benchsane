@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Small, dependency-free statistics. Seeded so reports reproduce."""
 from __future__ import annotations
 

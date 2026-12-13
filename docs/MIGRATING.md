@@ -29,7 +29,7 @@ Before:
 After:
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
   with:
     fetch-depth: 0            # benchsane needs the base commit too
 # ... your toolchain setup, unchanged ...

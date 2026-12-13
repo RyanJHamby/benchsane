@@ -82,6 +82,10 @@ runs:
     - shell: bash
       id: setup
       run: |
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          echo "::error::benchsane runs on Linux and macOS runners only. Windows has no os.wait4 or process groups, which paired timing needs. Use ubuntu-latest for the benchmark job."
+          exit 1
+        fi
         python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null || {
           echo "::error::benchsane needs Python 3.10 or newer as python3 (found: $(python3 --version 2>&1)). Add actions/setup-python before this step."
           exit 1
@@ -102,7 +106,7 @@ runs:
         FAIL: ${{ inputs.fail-on-regression == 'true' || inputs.fail-on-alert == 'true' }}
       run: |
         benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
-        work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"
+        work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"; rm -rf "$work/run"  # bench never reuses a run directory
         echo "report=$work/run/summary.md" >> "$GITHUB_OUTPUT"
         echo "json=$work/run/bench.json" >> "$GITHUB_OUTPUT"
         if [ -z "$TOOL" ] || [ -z "$OUTPUT" ] || [ -z "$RUN" ]; then
@@ -161,7 +165,7 @@ runs:
       run: |
         benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
         # The PR description is untrusted: it only ever reaches benchsane as a file, never through the shell.
-        work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"; report="$work/report.md"
+        work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"; rm -rf "$work/run"; report="$work/report.md"
         echo "report=$report" >> "$GITHUB_OUTPUT"
         if [ -z "$COMMAND" ] || [ -z "$BASE" ]; then
           echo "::error::claim mode needs a command and a base ref (run on pull_request, or set base)"; exit 2

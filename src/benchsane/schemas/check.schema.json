@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "https://github.com/RyanJHamby/benchsane/schemas/check.schema.json",
+ "$id": "https://raw.githubusercontent.com/RyanJHamby/benchsane/main/src/benchsane/schemas/check.schema.json",
  "title": "benchsane claim check",
  "type": "object",
  "required": ["schema", "tool", "created_at", "claim", "refs", "command", "measured", "host_calibrated", "verdict", "reason", "evidence"],

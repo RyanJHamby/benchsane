@@ -10,7 +10,7 @@ jobs:
   bench:
     runs-on: ubuntu-latest   # Linux runners passed benchsane's false-alarm calibration; macOS runners are noisier
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # the base commit must be available
       - uses: actions/setup-go@v5
