@@ -118,6 +118,77 @@ runner types pass. macOS fails the power gate, so `check` withholds accusing ver
 host supplies its own passing calibration. The workload was a CPU-bound loop in a fresh process. Other
 workload shapes can behave differently, so calibrate your own runner with your own suite.
 
+### Same data, other tests
+
+How much does the exact sign test cost, and what does it buy? `scripts/method_comparison.py` scores the same trials
+from run 48699042389 with four common alternatives: Wilcoxon signed-rank and a t-test on the paired log-ratios,
+Mann-Whitney U on the unpaired samples (as asv and benchstat compare), and the percentile bootstrap benchsane used
+before. Everything is two-sided at alpha 0.05. Below is its output, verbatim; brackets are 95% Clopper-Pearson intervals.
+
+## macos-latest
+
+| Runs | Method | False alarms, no change | Caught: 5% slowdown | Caught: 10% slowdown |
+|---:|---|---:|---:|---:|
+| 10 | sign | 1.7% [0.9, 2.7] | 11.3% [9.3, 13.6] | 33.1% [30.0, 36.3] |
+| 10 | wilcoxon | 4.1% [2.9, 5.6] | 18.7% [16.2, 21.4] | 52.3% [49.0, 55.6] |
+| 10 | t | 3.8% [2.6, 5.2] | 17.8% [15.3, 20.4] | 51.3% [48.0, 54.6] |
+| 10 | mannwhitney | 1.7% [0.9, 2.7] | 15.4% [13.1, 18.0] | 45.2% [41.9, 48.5] |
+| 10 | bootstrap | 5.8% [4.3, 7.5] | 22.2% [19.5, 25.1] | 55.3% [52.0, 58.6] |
+| 30 | sign | 4.9% [3.6, 6.5] | 39.9% [36.7, 43.2] | 83.8% [81.2, 86.1] |
+| 30 | wilcoxon | 4.3% [3.1, 5.9] | 47.1% [43.8, 50.4] | 90.9% [88.8, 92.7] |
+| 30 | t | 5.2% [3.9, 6.9] | 41.7% [38.4, 45.0] | 88.6% [86.3, 90.6] |
+| 30 | mannwhitney | 2.1% [1.3, 3.3] | 36.4% [33.3, 39.7] | 82.7% [80.0, 85.1] |
+| 30 | bootstrap | 6.7% [5.1, 8.5] | 47.3% [44.0, 50.7] | 87.1% [84.7, 89.2] |
+
+## ubuntu-24.04-arm
+
+| Runs | Method | False alarms, no change | Caught: 5% slowdown | Caught: 10% slowdown |
+|---:|---|---:|---:|---:|
+| 10 | sign | 2.0% [1.2, 3.1] | 36.2% [33.2, 39.3] | 81.0% [78.4, 83.4] |
+| 10 | wilcoxon | 3.8% [2.7, 5.2] | 54.1% [51.0, 57.2] | 91.6% [89.7, 93.2] |
+| 10 | t | 3.9% [2.8, 5.3] | 53.1% [50.0, 56.2] | 93.3% [91.6, 94.8] |
+| 10 | mannwhitney | 3.6% [2.5, 4.9] | 63.1% [60.0, 66.1] | 96.1% [94.7, 97.2] |
+| 10 | bootstrap | 4.9% [3.6, 6.4] | 57.4% [54.3, 60.5] | 94.1% [92.5, 95.5] |
+| 30 | sign | 3.8% [2.7, 5.2] | 90.1% [88.1, 91.9] | 100.0% [99.6, 100.0] |
+| 30 | wilcoxon | 4.4% [3.2, 5.9] | 95.8% [94.4, 97.0] | 100.0% [99.6, 100.0] |
+| 30 | t | 4.8% [3.6, 6.3] | 93.1% [91.3, 94.6] | 100.0% [99.6, 100.0] |
+| 30 | mannwhitney | 4.2% [3.0, 5.6] | 98.4% [97.4, 99.1] | 100.0% [99.6, 100.0] |
+| 30 | bootstrap | 5.8% [4.4, 7.4] | 94.2% [92.6, 95.6] | 100.0% [99.6, 100.0] |
+
+## ubuntu-latest
+
+| Runs | Method | False alarms, no change | Caught: 5% slowdown | Caught: 10% slowdown |
+|---:|---|---:|---:|---:|
+| 10 | sign | 1.5% [0.8, 2.5] | 28.2% [25.4, 31.1] | 75.5% [72.7, 78.1] |
+| 10 | wilcoxon | 4.5% [3.3, 6.0] | 45.0% [41.9, 48.1] | 88.6% [86.5, 90.5] |
+| 10 | t | 3.6% [2.5, 4.9] | 45.3% [42.2, 48.4] | 89.5% [87.4, 91.3] |
+| 10 | mannwhitney | 3.7% [2.6, 5.1] | 52.8% [49.7, 55.9] | 94.4% [92.8, 95.7] |
+| 10 | bootstrap | 4.6% [3.4, 6.1] | 49.3% [46.2, 52.4] | 91.4% [89.5, 93.1] |
+| 30 | sign | 4.7% [3.5, 6.2] | 85.6% [83.3, 87.7] | 100.0% [99.6, 100.0] |
+| 30 | wilcoxon | 4.1% [3.0, 5.5] | 91.6% [89.7, 93.2] | 99.9% [99.4, 100.0] |
+| 30 | t | 4.0% [2.9, 5.4] | 87.2% [85.0, 89.2] | 99.7% [99.1, 99.9] |
+| 30 | mannwhitney | 3.8% [2.7, 5.2] | 95.0% [93.5, 96.3] | 100.0% [99.6, 100.0] |
+| 30 | bootstrap | 6.1% [4.7, 7.8] | 89.0% [86.9, 90.9] | 100.0% [99.6, 100.0] |
+
+Two-sided alpha 0.05; brackets are 95% Clopper-Pearson intervals.
+
+What this shows, plainly:
+
+- **On this workload, every test kept false alarms near 5%.** The bootstrap ran a little over (5.8–6.7% at 30 runs;
+  on macOS the whole interval is above 5%). The others stayed within nominal. This data doesn't show the alternatives
+  breaking.
+- **The sign test pays for exactness in power.** At 10 runs on ubuntu-latest it caught 28.2% of 5% slowdowns, where
+  the others caught 45–53%, and 75.5% of 10% slowdowns against 89–94%. Part of the gap is discreteness: with 10
+  pairs, the exact sign test rejects only when 9 or 10 pairs agree, which happens by chance 2.15% of the time, so its
+  real false-alarm rate sits well under 5%. At 30 runs the gap narrows to a few points.
+- **Why benchsane still uses it.** Its false-alarm bound holds exactly for any distribution of paired differences
+  with median zero, with no assumption about shape. Wilcoxon assumes the differences are symmetric, the t-test
+  leans on the mean (outliers move it), and Mann-Whitney throws away the pairing, so it doesn't cancel drift that
+  both sides share within a block. This workload is a CPU-bound loop with well-behaved noise, which is the case
+  where those assumptions hold, so it can't show where they fail. Real suites with outliers, two modes or drift
+  can. The real-suite study will score all five methods on that data. If the alternatives hold their false-alarm
+  rate there too, a more powerful default is on the table for 0.4, and the change will be listed here.
+
 ## 7. Assumptions and known limits
 
 - **Independence of blocks.** The interval assumes the `n` paired differences are independent. Strong
