@@ -18,7 +18,7 @@ Benchmark alerts in CI usually compare the PR's numbers with numbers stored from
 If you use github-action-benchmark, migrating is a few lines: keep your `tool` and `output-file-path`, move the benchmark command into `run`, and fetch full history. benchsane doesn't keep history or post comments, and doesn't read `jmh`, `benchmarkdotnet`, `julia` or `benchmarkluau` output yet. For Rust's criterion, run `cargo bench -- --output-format bencher`.
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
   with:
     fetch-depth: 0
 - uses: RyanJHamby/benchsane@v0
@@ -155,7 +155,7 @@ MCP Registry name: `dev.ryanjhamby/benchsane`.
 
 **Benchmark suites** (the mode above). Options: `setup` (e.g. a build, run once per commit), `runs`, `max-minutes`, `fail-on-regression` (or `fail-on-alert`), `min-effect`, and `aa: "true"` to measure the suite against itself. Outputs: `slower`, `faster`, `report`, `json`. Full workflow: [docs/action/bench.workflow.yml](docs/action/bench.workflow.yml). Run time is about two suite runs per round, plus one warm-up round: 22 suite runs for a one-benchmark suite, up to 34 for a suite of 26 to 102 benchmarks. Cap it with `max-minutes`, run a subset of benchmarks, or run on a label or nightly. [MIGRATING.md](docs/MIGRATING.md) explains how many rounds and why.
 
-**Speed claims in PR descriptions.** `mode: claim` runs a command on the PR's base and head and judges the claim. See [docs/action/claim.workflow.yml](docs/action/claim.workflow.yml) and [docs/CHECK.md](docs/CHECK.md).
+**Speed claims in PR descriptions.** `mode: claim` runs a command on the PR's base and head and judges the claim. See [docs/action/claim.workflow.yml](docs/action/claim.workflow.yml) and [docs/CHECK.md](docs/CHECK.md). Run both modes on `pull_request`, never `pull_request_target`: they execute the PR's code ([SECURITY.md](SECURITY.md)). Linux and macOS runners only; the Action stops with an error on Windows.
 
 **Two result files you already have:**
 

@@ -5,10 +5,16 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- `python3 -m benchsane` runs the CLI, so a source checkout works with `PYTHONPATH=src` and nothing installed.
 - `--timeout` on `bench` and `check` (default 3600 s per suite or command run) and on `ab` (off by default). A hung run is stopped with its whole process group and the job fails with a message, instead of sitting until the CI job's own limit.
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 
 ### Fixed
+- MCP server: refusals (unknown card, no evidence block, a path outside the allowed directories, an unreadable file) now reach the agent with their reason under MCP SDK 2.x, which had replaced them with a bare "Error executing tool". Every tool carries read-only annotations (`readOnlyHint`, not destructive, idempotent, closed world), and `serverInfo.version` is the package version. The `mcp` extra now needs `mcp>=1.10`.
+- The Action stops with a clear error on Windows runners instead of failing later.
+- GitLab component and Forgejo example no longer `pip install` into the image's system Python, which Debian-based images (including `golang:*`) refuse under PEP 668. They run benchsane from a shallow clone of the release tag; `install` still accepts a pip command for an internal index.
+- JSON Schema `$id`s are now URLs that serve the schema file (raw.githubusercontent.com on `main`); they pointed at a GitHub path that returned 404.
+- Workflow snippets use `actions/checkout@v7`. SECURITY.md, CHECK.md, the README and both example workflows warn against `pull_request_target`: the Action runs the PR's code.
 - Clear one-line errors instead of tracebacks: a command that doesn't exist in the checkout, a directory that isn't a git repository, a base or head ref that isn't in the clone (with a `fetch-depth: 0` / `GIT_DEPTH: 0` / `git fetch --unshallow` hint for shallow clones), and suite output that is valid JSON in the wrong shape.
 - Progress on a non-terminal (CI logs) prints about ten lines instead of one carriage-return line per round. `calibrate` prints an estimate of how long it will take.
 - Times in summaries use a readable unit (850.5 µs, not 0.0008505 s).
