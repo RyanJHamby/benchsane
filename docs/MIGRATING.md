@@ -81,8 +81,20 @@ own can go:
 | go test | `-benchtime=200ms` (or a fixed count such as `-benchtime=1000x`) |
 | pytest-benchmark | `--benchmark-max-time=0.1` |
 
-In field tests, suites that take 4 to 5 minutes per run at their own defaults (23 criterion benchmarks; 116 Google
-Benchmark cases with 3 repetitions) take hours at benchsane's 22 to 34 runs. Shorten them first. [COST.md](COST.md)
+Measured on forks of real projects (GitHub `ubuntu-latest`, whole job including setup and warm-up, each suite at
+its own default settings; A/A and slowdown runs):
+
+| Project | Harness, benchmarks | Job time | Runs |
+|---|---|---|---|
+| nil-go/konf | go test, 3 | 2.0 and 2.1 min | [A/A](https://github.com/RyanJHamby/konf/actions/runs/49137884344), [slowdown](https://github.com/RyanJHamby/konf/actions/runs/49137886414) |
+| modern-python/modern-di | pytest-benchmark, 34 | 5.1 and 4.4 min | [A/A](https://github.com/RyanJHamby/modern-di/actions/runs/49137896996), [slowdown](https://github.com/RyanJHamby/modern-di/actions/runs/49137898996) |
+| Mathics3/mathics-core | pytest-benchmark, 73 | 12.7 and 19.0 min | [A/A](https://github.com/RyanJHamby/mathics-core/actions/runs/49137901191), [slowdown](https://github.com/RyanJHamby/mathics-core/actions/runs/49137903809) |
+| vue-compiler | benchmark.js, 11 | 30.7 and 30.5 min | [A/A](https://github.com/RyanJHamby/vue-compiler/actions/runs/49137910207), [slowdown](https://github.com/RyanJHamby/vue-compiler/actions/runs/49137912266) |
+| sourcegraph/conc | go test `-benchtime 5s`, 11 | 38 and 42 min | [A/A](https://github.com/RyanJHamby/conc/actions/runs/49137880234), [slowdown](https://github.com/RyanJHamby/conc/actions/runs/49137882101) |
+| sheeki03/tirith | criterion, 23 | 113 and 100 min, stopped by `max-minutes: 90` at 10 rounds | [A/A](https://github.com/RyanJHamby/tirith/actions/runs/49137892694), [slowdown](https://github.com/RyanJHamby/tirith/actions/runs/49137894771) |
+
+The last three are the ones to shorten: conc's `-benchtime 5s` and criterion's default timing are what cost the
+time, not the number of benchmarks. [COST.md](COST.md)
 has each harness's defaults and `--budget-minutes`.
 
 ## Each checkout is a fresh worktree
