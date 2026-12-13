@@ -8,6 +8,8 @@ Everything runs from a clean clone of `main` on a machine with `gh` signed in an
 2. Move the `Unreleased` entries in CHANGELOG.md under `## X.Y.Z - YYYY-MM-DD`.
 3. Merge, wait for CI on `main`, then run `bash scripts/release.sh X.Y.Z`.
 
+Before tagging, run the readiness gate locally on a fresh build: `python3 -m build && bash scripts/readiness.sh dist/*.whl`. The release workflow runs the same script on the built wheel before anything is uploaded, and refuses to publish if a check fails. Its report (`readiness-prerelease.json`: commit, versions, each check with its evidence) is attached to the GitHub release. After publishing, the workflow's `published` job runs `scripts/readiness.sh --published X.Y.Z` against PyPI, the tag, pip, uvx and the Action's clone line, so a broken install path shows up within minutes.
+
 The script refuses to tag a commit whose checks haven't all passed. It pushes a signed tag, approves the `pypi` deployment, and follows the run. PyPI, the GitHub release, the provenance and the SBOM attestations all come from the one workflow run. Only after it succeeds does the script move the floating Action tags `v<major>` and `v<major>.<minor>`.
 
 After it finishes: tick "Publish this Action to the GitHub Marketplace" on the release page (there's no API for it), then run `bash scripts/distribute.sh all` to update topics, the MCP Registry entry and the GitLab component.
