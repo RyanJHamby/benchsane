@@ -7,7 +7,7 @@ covered** means use something else, named in the row. Machine-level details are 
 
 | Workload | Hardware | Main risks | Status |
 |---|---|---|---|
-| Rust, criterion / `cargo bench` | Hosted runners, laptops | Runner speed varies; stored baselines | Covered (`tool: cargo`) |
+| Rust, criterion / `cargo bench` | Hosted runners, laptops | Runner speed varies; stored baselines | Covered (`tool: cargo`; criterion needs `-- --output-format bencher`) |
 | Go, `go test -bench` | Hosted runners | GC and scheduler noise | Covered (`tool: go`) |
 | Python, pytest-benchmark | Hosted runners | GC, imports | Covered (`tool: pytest`) |
 | NumPy / SciPy kernels | x86 AVX-512, Apple Silicon | BLAS threads, vector downclocking, hybrid cores | Covered: thread env vars and hybrid cores recorded; pin with `--cpus` |

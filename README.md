@@ -9,11 +9,13 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/RyanJHamby/benchsane/badge)](https://scorecard.dev/viewer/?uri=github.com/RyanJHamby/benchsane)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](pyproject.toml)
 
-**Benchmark regressions in CI you can trust: run the PR and its base on the same runner, alternating, and flag only the changes that are real.**
+**Benchmark regressions in CI with a known false-alarm rate: run the PR and its base on the same runner, alternating, and flag a change only when it clears a fixed statistical bar.**
 
-Benchmark alerts in CI usually compare the PR's numbers with numbers stored from an earlier job. On shared runners the earlier job often ran on a faster or slower machine, so a threshold either fires on noise or is set loose enough to miss real regressions. benchsane measures both commits in the same job instead, interleaved in random order, and gives each benchmark a verdict from an exact, distribution-free test, corrected for the size of the suite. [How the two approaches compare on GitHub's runners](docs/calibration/threshold-vs-paired.md).
+Benchmark alerts in CI usually compare the PR's numbers with numbers stored from an earlier job. On shared runners the earlier job often ran on a faster or slower machine, so a threshold either fires on noise or is set loose enough to miss real regressions. benchsane measures both commits in the same job instead, interleaved in random order, and gives each benchmark a verdict from an exact, distribution-free test, corrected for the size of the suite. Pairing in one job isn't new (asv continuous, cbdr and others do it; see [the comparison](docs/COMPARISON.md)); what benchsane adds is that test, github-action-benchmark's formats, published calibration and machine-state checks, with no server. [How the two approaches compare on GitHub's runners](docs/calibration/threshold-vs-paired.md).
 
-If you use github-action-benchmark, keep your `tool` and `output-file-path` and move the benchmark command into `run`:
+**What it costs and what it catches, at the defaults:** about 22 suite runs per job (10 rounds of base and PR, plus a warm-up round). On `ubuntu-latest` in [our calibration](docs/calibration/threshold-vs-paired.md), 10 rounds raised false alarms on 1.5% of unchanged benchmarks and caught 75.5% of real 10% slowdowns and 28.2% of real 5% slowdowns; 30 rounds caught all of the 10% slowdowns and 85.6% of the 5% ones. `benchsane calibrate` measures the same for your suite on your runner.
+
+If you use github-action-benchmark, migrating is a few lines: keep your `tool` and `output-file-path`, move the benchmark command into `run`, and fetch full history. benchsane doesn't keep history or post comments, and doesn't read `jmh`, `benchmarkdotnet`, `julia` or `benchmarkluau` output yet. For Rust's criterion, run `cargo bench -- --output-format bencher`.
 
 ```yaml
 - uses: actions/checkout@v4
@@ -40,7 +42,7 @@ Beyond CI, benchsane is a toolkit for measuring honestly:
 - **`doctor`** checks whether this machine is fit to measure on. It's read-only, and every finding links to an explanation.
 - **`ab`** compares two commands properly: fresh processes, randomized interleaving, paired analysis, and an A/A mode that measures your noise floor.
 - **`check`** tests a speed claim ("2x faster") against measurements on two git refs.
-- **`kb`** holds 110+ cards on what goes wrong across languages, compilers, kernels, CPUs, GPUs, clouds and workloads, usable offline.
+- **`kb`** holds 119 cards (41 checked against cited sources, 78 still unverified) on what goes wrong across languages, compilers, kernels, CPUs, GPUs, clouds and workloads, usable offline.
 - **Agents** get the same knowledge as a Skill or a read-only MCP server, so your coding agent stops quoting numbers it shouldn't.
 
 It complements hyperfine, Google Benchmark, JMH, perf, Bencher and CodSpeed rather than replacing them. See [what it builds on](docs/EXISTING-TOOLS.md).
@@ -58,6 +60,8 @@ uvx benchsane ab -a 'python3 -c "sum(range(10**6))"' -b 'python3 -c "sum(range(2
 cat /tmp/benchsane-demo/report.md       # verdict, interval and a quotable claim that carries its evidence
 uvx benchsane doctor                    # is this machine fit to measure on?
 ```
+
+`-b` does twice the summing, but the report shows a change well under +100%: each run also pays Python's start-up time, which is the same for both. That's what a whole-process timing measures, and why the verdict comes with an interval.
 
 ## Install
 
@@ -149,7 +153,7 @@ MCP Registry name: `dev.ryanjhamby/benchsane`.
 
 ## In CI
 
-**Benchmark suites** (the drop-in mode above). Options: `setup` (e.g. a build, run once per commit), `runs`, `max-minutes`, `fail-on-regression` (or `fail-on-alert`), `min-effect`, and `aa: "true"` to measure the suite against itself. Outputs: `slower`, `faster`, `report`, `json`. Full workflow: [docs/action/bench.workflow.yml](docs/action/bench.workflow.yml). Run time is about two suite runs per round, plus one warm-up round. [MIGRATING.md](docs/MIGRATING.md) explains how many rounds and why.
+**Benchmark suites** (the mode above). Options: `setup` (e.g. a build, run once per commit), `runs`, `max-minutes`, `fail-on-regression` (or `fail-on-alert`), `min-effect`, and `aa: "true"` to measure the suite against itself. Outputs: `slower`, `faster`, `report`, `json`. Full workflow: [docs/action/bench.workflow.yml](docs/action/bench.workflow.yml). Run time is about two suite runs per round, plus one warm-up round: about 22 suite runs at the default 10 rounds. Cap it with `max-minutes`, run a subset of benchmarks, or run on a label or nightly. [MIGRATING.md](docs/MIGRATING.md) explains how many rounds and why.
 
 **Speed claims in PR descriptions.** `mode: claim` runs a command on the PR's base and head and judges the claim. See [docs/action/claim.workflow.yml](docs/action/claim.workflow.yml) and [docs/CHECK.md](docs/CHECK.md).
 
@@ -169,7 +173,8 @@ The Action never needs a write token.
 
 ## Limits
 
-- **It costs CI time.** Each round runs your suite on both commits, so a job takes about two suite runs per round, for 10 or more rounds.
+- **It costs CI time.** Each round runs your suite on both commits, so a job takes about two suite runs per round, for 10 or more rounds: about 22 suite runs at the defaults.
+- **10 rounds miss some real regressions.** About 1 in 4 real 10% slowdowns and most 5% slowdowns passed at 10 rounds on hosted runners; use 30 rounds when small changes matter. A verdict of no real change bounds the change by its interval; it doesn't prove there is none.
 - **It judges the median.** A change that only moves rare tail events (p99 latency) can leave the median unchanged. Tail metrics are on the roadmap.
 - **It doesn't control the machine.** It detects and reports turbo, throttling, steal time, container throttling, clock-source switches, hybrid cores and GPU clock limits, and pairing cancels most of them; [MACHINE-STATE.md](docs/MACHINE-STATE.md) lists every source and what's yours to fix. GPU timing must be synchronized by your harness.
 - **Noisy runners raise the floor.** Shared runners don't break the false-alarm guarantee, but the smallest detectable change gets larger. `benchsane calibrate` tells you how large; dedicated runners do much better. macOS hosted runners are too noisy for small changes.
@@ -203,7 +208,7 @@ The most useful contribution is a correction with a source. See [CONTRIBUTING.md
 
 ## How this was built
 
-Claude (Anthropic) drafted the code, cards and docs from Ryan Hamby's prompt on 2026-11-03, and the tests were run in a Linux VM. A separate Claude agent then fact-checked the cards against web sources, and its corrections were applied. Most cards remain `unverified`. No human expert has reviewed them yet, so corrections are very welcome. In December 2026, Claude agents built the CI features (`bench`, `check`, `calibrate` and the Action) under Ryan's direction. Agent changes go through pull requests that Ryan reviews and merges. Calibration ran on GitHub-hosted runners, and the raw data and analysis scripts are linked from [docs/calibration/](docs/calibration/). This README claims no performance numbers.
+Claude (Anthropic) drafted the code, cards and docs from Ryan Hamby's prompt on 2026-11-03, and the tests were run in a Linux VM. A separate Claude agent then fact-checked the cards against web sources, and its corrections were applied. Most cards remain `unverified`. No human expert has reviewed them yet, so corrections are very welcome. In December 2026, Claude agents built the CI features (`bench`, `check`, `calibrate` and the Action) under Ryan's direction. Agent changes go through pull requests that Ryan reviews and merges. Calibration ran on GitHub-hosted runners, and the raw data and analysis scripts are linked from [docs/calibration/](docs/calibration/). The only numbers this README quotes are calibration rates, each linked to its raw data and analysis script.
 
 ## License
 
