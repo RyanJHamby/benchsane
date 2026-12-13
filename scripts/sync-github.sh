@@ -21,6 +21,7 @@ PAIRS=(
   "docs/maintainers/ISSUE_TEMPLATE/false-alarm.yml:.github/ISSUE_TEMPLATE/false-alarm.yml"
   "docs/maintainers/ISSUE_TEMPLATE/feature.yml:.github/ISSUE_TEMPLATE/feature.yml"
   "docs/maintainers/ISSUE_TEMPLATE/config.yml:.github/ISSUE_TEMPLATE/config.yml"
+  "docs/maintainers/pull_request_template.md:.github/pull_request_template.md"
 )
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }

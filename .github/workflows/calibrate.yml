@@ -32,7 +32,7 @@ jobs:
           benchsane calibrate --out "cal/${{ matrix.os }}-${{ matrix.shard }}"
           --trials "${{ inputs.trials }}" --runs 30 --effects 0.01,0.02,0.05,0.1
           --seed "${{ matrix.shard }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: calibration-${{ matrix.os }}-${{ matrix.shard }}
           path: cal/
