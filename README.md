@@ -13,7 +13,7 @@
 
 Benchmark alerts in CI usually compare the PR's numbers with numbers stored from an earlier job. On shared runners the earlier job often ran on a faster or slower machine, so a threshold either fires on noise or is set loose enough to miss real regressions. benchsane measures both commits in the same job instead, interleaved in random order, and gives each benchmark a verdict from an exact, distribution-free test, corrected for the size of the suite. Pairing in one job isn't new (asv continuous, cbdr and others do it; see [the comparison](docs/COMPARISON.md)); what benchsane adds is that test, github-action-benchmark's formats, published calibration and machine-state checks, with no server. [How the two approaches compare on GitHub's runners](docs/calibration/threshold-vs-paired.md).
 
-**What it costs and what it catches, at the defaults:** about 22 suite runs per job (10 rounds of base and PR, plus a warm-up round). On `ubuntu-latest` in [our calibration](docs/calibration/threshold-vs-paired.md), 10 rounds raised false alarms on 1.5% of unchanged benchmarks and caught 75.5% of real 10% slowdowns and 28.2% of real 5% slowdowns; 30 rounds caught all of the 10% slowdowns and 85.6% of the 5% ones. `benchsane calibrate` measures the same for your suite on your runner.
+**What it costs and what it catches, at the defaults:** 22 to 34 suite runs per job: 10 to 16 rounds of base and PR (more rounds for suites with more benchmarks, so the Holm-corrected test can still flag something), plus a warm-up round. On `ubuntu-latest` in [our calibration](docs/calibration/threshold-vs-paired.md), 10 rounds raised false alarms on 1.5% of unchanged benchmarks and caught 75.5% of real 10% slowdowns and 28.2% of real 5% slowdowns; 30 rounds caught all of the 10% slowdowns and 85.6% of the 5% ones. `benchsane calibrate` measures the same for your suite on your runner.
 
 If you use github-action-benchmark, migrating is a few lines: keep your `tool` and `output-file-path`, move the benchmark command into `run`, and fetch full history. benchsane doesn't keep history or post comments, and doesn't read `jmh`, `benchmarkdotnet`, `julia` or `benchmarkluau` output yet. For Rust's criterion, run `cargo bench -- --output-format bencher`.
 
@@ -153,7 +153,7 @@ MCP Registry name: `dev.ryanjhamby/benchsane`.
 
 ## In CI
 
-**Benchmark suites** (the mode above). Options: `setup` (e.g. a build, run once per commit), `runs`, `max-minutes`, `fail-on-regression` (or `fail-on-alert`), `min-effect`, and `aa: "true"` to measure the suite against itself. Outputs: `slower`, `faster`, `report`, `json`. Full workflow: [docs/action/bench.workflow.yml](docs/action/bench.workflow.yml). Run time is about two suite runs per round, plus one warm-up round: about 22 suite runs at the default 10 rounds. Cap it with `max-minutes`, run a subset of benchmarks, or run on a label or nightly. [MIGRATING.md](docs/MIGRATING.md) explains how many rounds and why.
+**Benchmark suites** (the mode above). Options: `setup` (e.g. a build, run once per commit), `runs`, `max-minutes`, `fail-on-regression` (or `fail-on-alert`), `min-effect`, and `aa: "true"` to measure the suite against itself. Outputs: `slower`, `faster`, `report`, `json`. Full workflow: [docs/action/bench.workflow.yml](docs/action/bench.workflow.yml). Run time is about two suite runs per round, plus one warm-up round: 22 suite runs for a one-benchmark suite, up to 34 for a suite of 26 to 102 benchmarks. Cap it with `max-minutes`, run a subset of benchmarks, or run on a label or nightly. [MIGRATING.md](docs/MIGRATING.md) explains how many rounds and why.
 
 **Speed claims in PR descriptions.** `mode: claim` runs a command on the PR's base and head and judges the claim. See [docs/action/claim.workflow.yml](docs/action/claim.workflow.yml) and [docs/CHECK.md](docs/CHECK.md).
 
@@ -173,7 +173,7 @@ The Action never needs a write token.
 
 ## Limits
 
-- **It costs CI time.** Each round runs your suite on both commits, so a job takes about two suite runs per round, for 10 or more rounds: about 22 suite runs at the defaults.
+- **It costs CI time.** Each round runs your suite on both commits, so a job takes about two suite runs per round, for 10 to 16 rounds by default: 22 to 34 suite runs, depending on how many benchmarks the suite has.
 - **10 rounds miss some real regressions.** About 1 in 4 real 10% slowdowns and most 5% slowdowns passed at 10 rounds on hosted runners; use 30 rounds when small changes matter. A verdict of no real change bounds the change by its interval; it doesn't prove there is none.
 - **It judges the median.** A change that only moves rare tail events (p99 latency) can leave the median unchanged. Tail metrics are on the roadmap.
 - **It doesn't control the machine.** It detects and reports turbo, throttling, steal time, container throttling, clock-source switches, hybrid cores and GPU clock limits, and pairing cancels most of them; [MACHINE-STATE.md](docs/MACHINE-STATE.md) lists every source and what's yours to fix. GPU timing must be synchronized by your harness.

@@ -33,7 +33,7 @@ def test_min_blocks_floor():
     assert bench.min_blocks(1) == 6     # 2**6 = 64 > 40
     assert bench.min_blocks(2) == 7     # 128 > 80
     assert bench.min_blocks(40) == 11   # 2048 > 1600
-    assert bench.default_blocks(2) == 11 and bench.default_blocks(40) == 15
+    assert bench.default_blocks(2) == 12 and bench.default_blocks(40) == 16
     for m in (1, 2, 5, 40, 300):
         n = bench.min_blocks(m)
         assert 2 / 2 ** n * m < 0.05 <= 2 / 2 ** (n - 1) * m
@@ -112,7 +112,7 @@ def test_end_to_end_on_two_commits(repo):
 
 def test_aa_mode_and_default_run_count(repo):
     r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", seed=2, aa=True, repo=str(repo))
-    assert r["design"]["blocks"] == bench.default_blocks(2) == 11
+    assert r["design"]["blocks"] == bench.default_blocks(2) == 12
     assert r["mode"] == "aa" and r["refs"]["base"] == r["refs"]["head"]
     assert r["counts"]["no-detectable-difference"] == 2
 
@@ -182,7 +182,7 @@ def test_detectable_matches_simulated_power():
 def test_aa_record_reports_what_this_runner_can_detect(repo):
     r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", seed=2, aa=True, repo=str(repo))
     z = r["detectable"]
-    assert z["blocks"] == 11 and set(z["benchmarks"]) == {"BenchmarkA", "BenchmarkB"}
+    assert z["blocks"] == 12 and set(z["benchmarks"]) == {"BenchmarkA", "BenchmarkB"}
     assert all(v is not None and v < 0.01 for v in z["benchmarks"].values())  # this fake suite has no noise
     assert "Detectable on this runner" in bench.render(r)
     schema = json.loads((resources.files("benchsane") / "schemas" / "bench.schema.json").read_text())

@@ -97,8 +97,20 @@ def _claim_arg(claim: dict[str, Any]) -> str:
 @contextlib.contextmanager
 def worktrees(refs: dict[str, str], setup: str | None = None, repo: str = ".") -> Iterator[tuple[str, dict[str, str], dict[str, str]]]:
     """Check out each {name: ref} as a detached worktree in a temp dir; yields (repo_root, shas, dirs). Removed after."""
-    root = _git(["rev-parse", "--show-toplevel"], cwd=repo)
-    shas = {name: _git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=root) for name, ref in refs.items()}
+    try:
+        root = _git(["rev-parse", "--show-toplevel"], cwd=repo)
+    except subprocess.CalledProcessError:
+        raise RuntimeError(f"{os.path.abspath(repo)} isn't inside a git repository") from None
+    shas = {}
+    for name, ref in refs.items():
+        try:
+            shas[name] = _git(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=root)
+        except subprocess.CalledProcessError:
+            shallow = _git(["rev-parse", "--is-shallow-repository"], cwd=root) == "true"
+            hint = (" This is a shallow clone: in GitHub Actions use actions/checkout with `fetch-depth: 0`"
+                    " (GitLab: `GIT_DEPTH: 0`), or `git fetch --unshallow`." if shallow else
+                    " Fetch it first (e.g. `git fetch origin <branch>`), or check the name.")
+            raise RuntimeError(f"can't find the {name} commit {ref!r} in this repository.{hint}") from None
     with tempfile.TemporaryDirectory(prefix="benchsane-") as tmp:
         dirs = {}
         try:
@@ -115,11 +127,11 @@ def worktrees(refs: dict[str, str], setup: str | None = None, repo: str = ".") -
 
 def run_check(cmd: str, base: str, head: str, claim: dict[str, Any], runs: int = 30, warmup: int = 2, setup: str | None = None,
               seed: int | None = None, calibration: dict[str, Any] | None = None, repo: str = ".", out: str | None = None,
-              progress: Callable[[int, int], None] | None = None) -> dict[str, Any]:
+              progress: Callable[[int, int], None] | None = None, timeout: float | None = 3600) -> dict[str, Any]:
     """claim is a classify()/parse_claim() dict with direction and ratio (ratio may be None)."""
     with worktrees({"base": base, "head": head}, setup, repo) as (_root, shas, dirs):
         result, env = run_ab(cmd, cmd, runs=runs, warmup=warmup, seed=seed, out=out, progress=progress,
-                             cwds=(dirs["base"], dirs["head"]))
+                             cwds=(dirs["base"], dirs["head"]), timeout=timeout)
     a = [s[formats.PRIMARY_METRIC] for s in result["samples"]["A"]]
     b = [s[formats.PRIMARY_METRIC] for s in result["samples"]["B"]]
     ci95 = ratio_ci(a, b, paired=True, level=SUPPORT_LEVEL, method="sign")

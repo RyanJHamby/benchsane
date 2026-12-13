@@ -4,14 +4,23 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
-### Changed
-- The GitHub Action no longer pip-installs benchsane. It runs from the Action's own checkout (benchsane is standard-library only), so a run downloads nothing: no build backend fetched from PyPI on every run, and it works on air-gapped and GHES runners and on system Pythons that refuse pip installs (PEP 668). Each step runs benchsane from the checkout through a shell function, and nothing is written to `GITHUB_ENV` or `GITHUB_PATH`. It now stops with a clear error when `python3` is older than 3.10.
-- Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (about 22 suite runs per job at the defaults) and the measured detection rates up front.
-- `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.
+### Added
+- `--timeout` on `bench` and `check` (default 3600 s per suite or command run) and on `ab` (off by default). A hung run is stopped with its whole process group and the job fails with a message, instead of sitting until the CI job's own limit.
+- `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 
 ### Fixed
+- Clear one-line errors instead of tracebacks: a command that doesn't exist in the checkout, a directory that isn't a git repository, a base or head ref that isn't in the clone (with a `fetch-depth: 0` / `GIT_DEPTH: 0` / `git fetch --unshallow` hint for shallow clones), and suite output that is valid JSON in the wrong shape.
+- Progress on a non-terminal (CI logs) prints about ten lines instead of one carriage-return line per round. `calibrate` prints an estimate of how long it will take.
+- Times in summaries use a readable unit (850.5 µs, not 0.0008505 s).
+- The default round count is even, and `max-minutes` stops only after a whole base-first/PR-first pair, so counterbalancing is always complete. An odd default rounds up by one (a 2-benchmark suite now gets 12 rounds, not 11).
+- `docs/OUTPUT-FORMATS.md` lists what exit code 1 means for each command.
 - `googlecpp`: output written with `--benchmark_report_aggregates_only=true` (only mean/median/stddev/cv rows) aborted with "no googlecpp benchmark results found". It now reads each benchmark's median aggregate. Rows with `error_occurred` (skipped benchmarks) are ignored instead of read as 0.
 - `benchmarkjs`: lines with text after the sample count, such as `... (96 runs sampled) Time: 10.67us`, are now read; before, a suite that printed them reported no benchmarks.
+
+### Changed
+- The GitHub Action no longer pip-installs benchsane. It runs from the Action's own checkout (benchsane is standard-library only), so a run downloads nothing: no build backend fetched from PyPI on every run, and it works on air-gapped and GHES runners and on system Pythons that refuse pip installs (PEP 668). Each step runs benchsane from the checkout through a shell function, and nothing is written to `GITHUB_ENV` or `GITHUB_PATH`. It now stops with a clear error when `python3` is older than 3.10.
+- Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (22 to 34 suite runs per job at the defaults, depending on suite size) and the measured detection rates up front.
+- `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.
 
 ## 0.3.0 - 2026-12-18
 

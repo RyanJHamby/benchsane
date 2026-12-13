@@ -6,7 +6,9 @@ import os
 import platform
 import random
 import shlex
+import signal
 import subprocess
+import threading
 import time
 
 from .capture import capture
@@ -22,13 +24,28 @@ def _maxrss_bytes(raw):
     return raw if platform.system() == "Darwin" else raw * 1024
 
 
-def _run_once(cmd, shell, env, cwd=None):
+def _run_once(cmd, shell, env, cwd=None, timeout=None):
     t0 = time.perf_counter_ns()
-    p = subprocess.Popen(cmd, shell=shell, env=env, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        p = subprocess.Popen(cmd, shell=shell, env=env, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.PIPE, start_new_session=bool(timeout))
+    except (FileNotFoundError, PermissionError, NotADirectoryError) as e:
+        name = cmd if isinstance(cmd, str) else cmd[0]
+        where = f" in {cwd}" if cwd else ""
+        raise RuntimeError(f"can't run {name!r}{where}: {e.strerror}. Does the command exist in this checkout?") from None
+    fired: list[bool] = []
+    timer = threading.Timer(timeout, lambda: (fired.append(True), _kill_group(p.pid))) if timeout else None
+    if timer:
+        timer.start()
     # Read stderr before reaping so a chatty process can't block on a full pipe.
     err = p.stderr.read()
     _, status, ru = os.wait4(p.pid, 0)
     t1 = time.perf_counter_ns()
+    if timer:
+        timer.cancel()
+        if fired:
+            p.stderr.close()
+            raise RuntimeError(f"command ran longer than the {timeout:g} s timeout and was stopped (--timeout)")
     p.returncode = os.waitstatus_to_exitcode(status)
     p.stderr.close()
     if p.returncode != 0:
@@ -38,22 +55,29 @@ def _run_once(cmd, shell, env, cwd=None):
             "process.context_switches.involuntary": ru.ru_nivcsw, "process.page_faults.major": ru.ru_majflt}
 
 
+def _kill_group(pid):
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def run_ab(cmd_a, cmd_b=None, runs=30, warmup=2, seed=None, out=None, shell=False, env_pad=False, cpus=None,
-           min_effect=0.01, redact=False, progress=None, ci_method="sign", cwds=None):
+           min_effect=0.01, redact=False, progress=None, ci_method="sign", cwds=None, timeout=None):
     """cwds, if given, is (baseline_dir, candidate_dir): each arm runs in its own directory, e.g. two git worktrees."""
     if not cpus:
-        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method, cwds)
+        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method, cwds, timeout)
     if not hasattr(os, "sched_setaffinity"):
         raise RuntimeError("--cpus isn't supported on this platform")
     original = os.sched_getaffinity(0)
     os.sched_setaffinity(0, cpus)
     try:
-        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method, cwds)
+        return _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method, cwds, timeout)
     finally:
         os.sched_setaffinity(0, original)
 
 
-def _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method, cwds):
+def _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_effect, redact, progress, ci_method, cwds, timeout):
     if not hasattr(os, "wait4"):
         raise RuntimeError("benchsane ab is not supported on this platform (needs os.wait4)")
     aa = cmd_b is None
@@ -70,7 +94,7 @@ def _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_eff
     throttle_before = throttle_total()
     for _ in range(warmup):
         for n in names:
-            _run_once(argv[n], shell, base_env, cwd.get(n))
+            _run_once(argv[n], shell, base_env, cwd.get(n), timeout)
 
     samples = {n: [] for n in names}
     order_log = []
@@ -84,7 +108,7 @@ def _run_ab(cmd_a, cmd_b, runs, warmup, seed, out, shell, env_pad, cpus, min_eff
             pad = rng.randrange(PAD_MAX)
             env["BENCHSANE_PAD"] = "x" * pad
         for n in order:
-            s = _run_once(argv[n], shell, env, cwd.get(n))
+            s = _run_once(argv[n], shell, env, cwd.get(n), timeout)
             s["block"] = i
             s["env_pad"] = pad
             samples[n].append(s)

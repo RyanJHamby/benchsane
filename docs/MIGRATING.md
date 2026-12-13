@@ -67,7 +67,7 @@ Outputs: `slower`, `faster`, `report` (Markdown), `json` (every raw value and th
 Each round runs your whole suite twice (base and PR), plus one warm-up round. A suite that takes 30 s
 costs about 2 × 30 s × (rounds + 1). The default is 10 rounds, raised for big suites: with the exact
 sign test, a benchmark needs enough rounds that "every round agreed" survives the correction for many
-benchmarks (11 rounds for 2 benchmarks, 15 for 40). If a run has too few rounds to flag anything, the
+benchmarks (12 rounds for 2 benchmarks, 16 for 40). If a run has too few rounds to flag anything, the
 summary says so. Use `max-minutes` to cap the time. benchsane never stops below the minimum.
 
 Shorten your suite's own repetition (e.g. `-benchtime`, `--benchmark-min-rounds`) before you cut rounds.
