@@ -104,13 +104,14 @@ on a real host, using A/A trials (both sides identical: any "slower" call is a f
 (a known effect: the share detected is the power). Raw samples are kept, so any method can be re-scored on the same data.
 
 GitHub-hosted runners, calibration run 48699042389 (Dec 2026), 30 blocks per trial, re-scored with
-the exact sign interval. Details and caveats are in `journal/decisions.md`.
+the exact sign interval by `scripts/methodology_table.py` (its output, verbatim). Every number is registered in
+[numbers.json](numbers.json), and `scripts/reproduce.sh` regenerates them from the raw data. Details and caveats are in `journal/decisions.md`.
 
-| Runner | A/A false alarms at 99% | Planted ~4.5% slowdown detected at 95% | Smallest change detected 80% of the time (95%) |
+| Runner | A/A false alarms at 99% | Planted 5% slowdown detected at 95% | Smallest change detected 80% of the time (95%) |
 |---|---|---|---|
-| ubuntu-latest | 1/1000 (0.1%) | 85.6% | 4.3% |
-| ubuntu-24.04-arm | 5/1000 (0.5%) | 90.1% | 4.1% |
-| macos-latest | 6/900 (0.7%) | 39.9% | 7.4% |
+| ubuntu-latest | 1/1000 (0.1%) | 85.6% (effective 4.5%) | 4.3% |
+| ubuntu-24.04-arm | 5/1000 (0.5%) | 90.1% (effective 4.6%) | 4.1% |
+| macos-latest | 6/900 (0.7%) | 39.9% (effective 3.9%) | 7.4% |
 
 The gates were a false-alarm rate at 99% of ≤ 1% and at least 80% power at a 5% planted effect. Both Linux
 runner types pass. macOS fails the power gate, so `check` withholds accusing verdicts there unless the
