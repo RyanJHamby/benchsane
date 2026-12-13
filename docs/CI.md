@@ -10,7 +10,8 @@ benchsane bench --tool go --run "go test -bench . -run '^$' > output.txt" --outp
 
 - Needs `git` with enough history to reach the base commit (`fetch-depth: 0`, `GIT_DEPTH: 0`), and Python 3.10+.
 - Writes `benchsane-run/summary.md` (a Markdown table to post or archive) and `benchsane-run/bench.json` (every raw value, the seed and the design).
-- Exit codes: 0 no regression, 3 a benchmark got slower and `--fail-on-regression` was set, 2 a usage error.
+- Exit codes: 0 no regression, 3 a benchmark got slower and `--fail-on-regression` was set, 5 parity wasn't shown with `--margin` and `--fail-unless-parity`, 2 a usage error.
+- To cap CI time, give a budget instead of a run count: `--budget-minutes 10`. Short per-run benchmark settings buy more runs in it; see [COST.md](COST.md).
 - `--tool` takes the github-action-benchmark names: `cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `customSmallerIsBetter`, `customBiggerIsBetter`.
 - No network access, no telemetry, standard library only. On an air-gapped network, install the wheel from your internal index or copy it in: `pip install benchsane-0.3.0-py3-none-any.whl`.
 

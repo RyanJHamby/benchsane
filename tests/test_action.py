@@ -131,6 +131,19 @@ def test_bench_step_fails_on_regression_when_asked(tmp_path):
     assert p.returncode == 3 and outputs["slower"] == "1"
 
 
+def test_bench_step_parity_and_budget(tmp_path):
+    p, outputs, summary = run_bench_step(tmp_path, RUNS="10", MARGIN="0.03", FAIL_PARITY="true", BUDGET="5")
+    assert p.returncode == 5 and outputs["parity"] == "not-shown"  # BenchmarkA doubled, so the suite isn't at parity
+    assert "**Parity within ±3%:** not shown" in summary
+    design = json.loads(Path(outputs["json"]).read_text())["design"]
+    assert design["margin"] == 0.03 and design["budget_minutes"] == 5 and design["blocks"] == 10
+
+
+def test_bench_step_parity_output_empty_without_margin(tmp_path):
+    p, outputs, _ = run_bench_step(tmp_path)
+    assert p.returncode == 0 and outputs["parity"] == ""
+
+
 def test_bench_step_explains_missing_inputs(tmp_path):
     p, _, _ = run_bench_step(tmp_path, RUN="")
     assert p.returncode == 2 and "needs tool, output-file-path and run" in p.stdout
