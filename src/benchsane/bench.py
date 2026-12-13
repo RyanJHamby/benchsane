@@ -101,21 +101,74 @@ def parity(logs: Sequence[float], margin: float, alpha: float = 0.05) -> dict[st
     return {"margin": margin, "verdict": verdict, "ci": [math.exp(lo), math.exp(hi)], "ci_level": achieved}
 
 
-def suite_parity(results: Sequence[dict[str, Any]], margin: float | None) -> dict[str, Any] | None:
+def suite_parity(results: Sequence[dict[str, Any]], margin: float | None, unmeasured: int = 0) -> dict[str, Any] | None:
     """Suite-level parity, an intersection-union test: "within" only when every benchmark is within the margin,
     otherwise "not-shown".
 
     Each benchmark's TOST runs at alpha/2 per side, and the suite claim is the intersection of them all, so the error
     rate for "the whole suite is within +-margin" stays at or under alpha/2 with no multiplicity correction (Berger 1982).
+
+    `unmeasured` counts baseline benchmarks that couldn't be compared (removed or renamed in the candidate, missing
+    from some runs, or reporting zero; see `coverage`). A suite claim can't cover a benchmark that wasn't measured, so
+    any of them makes the verdict "not-shown": otherwise deleting the one slow benchmark would show parity.
     """
     if margin is None or not results:
         return None
     verdicts = [r["parity"]["verdict"] for r in results]
     # Only "within" is a suite-wide claim. "beyond" per benchmark is uncorrected across the suite, so the suite
     # verdict otherwise just says the claim wasn't shown.
-    verdict = "within" if all(v == "within" for v in verdicts) else "not-shown"
+    verdict = "within" if all(v == "within" for v in verdicts) and not unmeasured else "not-shown"
     return {"margin": margin, "verdict": verdict, "within": verdicts.count("within"), "beyond": verdicts.count("beyond"),
-            "inconclusive": verdicts.count("inconclusive"), "test": "intersection_union_tost"}
+            "inconclusive": verdicts.count("inconclusive"), "unmeasured": unmeasured, "test": "intersection_union_tost"}
+
+
+def coverage(seen: dict[str, dict[str, int]], rows: dict[str, dict[str, Any]], compared: Sequence[str],
+             blocks: int) -> dict[str, list[str]]:
+    """Which benchmarks were compared and why the others weren't, so none drops out of a report silently.
+
+    `seen` counts, per side, the measured blocks each name appeared in. Every name lands in exactly one list:
+    `compared`; `only_base` (never in the candidate's output: removed or renamed by the change); `only_head` (new in
+    the candidate, nothing to compare against); `intermittent` (on both sides but missing from some runs, so the pairs
+    can't line up); `nonpositive` (in every run but some value was zero or negative, which a ratio can't use).
+    """
+    base, head = seen.get("base", {}), seen.get("head", {})
+    done = set(compared)
+    out: dict[str, list[str]] = {"compared": sorted(done), "only_base": [], "only_head": [], "intermittent": [], "nonpositive": []}
+    for name in sorted(set(base) | set(head)):
+        if name in done:
+            continue
+        if name not in head:
+            out["only_base"].append(name)
+        elif name not in base:
+            out["only_head"].append(name)
+        elif name in rows and len(rows[name]["base"]) == blocks and any(v <= 0 for v in rows[name]["base"] + rows[name]["head"]):
+            out["nonpositive"].append(name)
+        else:
+            out["intermittent"].append(name)
+    return out
+
+
+def unmeasured(cov: dict[str, list[str]]) -> int:
+    """Baseline benchmarks a suite-wide claim would leave out (new candidate-only benchmarks don't count)."""
+    return len(cov["only_base"]) + len(cov["intermittent"]) + len(cov["nonpositive"])
+
+
+def coverage_note(cov: dict[str, list[str]], shown: int = 8, parity: bool = False) -> str | None:
+    """One note naming every benchmark that wasn't compared, or None when all were."""
+    parts = []
+    for key, what in (("only_base", "only in the base output (removed or renamed in the PR)"),
+                      ("only_head", "only in the PR output (new, nothing to compare against)"),
+                      ("intermittent", "missing from some runs, so their runs can't be paired"),
+                      ("nonpositive", "reported a zero or negative value")):
+        names = cov[key]
+        if names:
+            listed = ", ".join(f"`{n}`" for n in names[:shown]) + (f" and {len(names) - shown} more" if len(names) > shown else "")
+            parts.append(f"{len(names)} {what}: {listed}")
+    if not parts:
+        return None
+    tail = (", and the suite can't be shown at parity while a base benchmark is unmeasured"
+            if parity and unmeasured(cov) else "")
+    return "Not compared: " + "; ".join(parts) + f". No verdict covers these{tail}."
 
 
 def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: float = 0.01,
@@ -247,6 +300,7 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     state_before = machine_state()
     started = time.time()
     rows: dict[str, dict[str, Any]] = {}
+    seen: dict[str, dict[str, int]] = {"base": {}, "head": {}}  # measured blocks each name appeared in, per side
     order_log: list[list[str]] = []
     if budget_minutes is not None and budget_minutes <= 0:
         raise ValueError("budget_minutes must be positive")
@@ -277,6 +331,9 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
                    for arm in order}
             if target is None:
                 target = default_blocks(len(set(got["base"]) & set(got["head"])), alpha)
+            for arm, parsed in got.items():
+                for name in parsed:
+                    seen[arm][name] = seen[arm].get(name, 0) + 1
             for name in set(got["base"]) & set(got["head"]):
                 b = got["base"][name]
                 r = rows.setdefault(name, {"unit": b["unit"], "bigger_is_better": b["bigger_is_better"], "base": [], "head": []})
@@ -293,19 +350,24 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     state_after = machine_state()
     rows = {n: r for n, r in rows.items() if len(r["base"]) == done}
     results = analyse(rows, alpha, min_effect, margin)
+    cov = coverage(seen, rows, [b["name"] for b in results], done)
     notes = state_changes(state_before, state_after)
+    cov_note = coverage_note(cov, parity=margin is not None)
+    if cov_note:
+        notes.append(cov_note)
     if budget_minutes and results and done < default_blocks(len(results), alpha):
         notes.append(f"The {budget_minutes:g}-minute budget fit {done} runs, fewer than the default "
                      f"{default_blocks(len(results), alpha)} for {len(results)} benchmarks, so only large changes can be "
                      "flagged. Shorten each suite run (docs/COST.md) or raise the budget.")
-    order_fx = order_effects(rows, order_log, min_effect)
+    measured = {n: rows[n] for n in cov["compared"]}  # diagnostics need positive values on every run
+    order_fx = order_effects(measured, order_log, min_effect)
     for name, fx in sorted(order_fx.items()):
         if fx["flagged"]:
             notes.append(f"Order effect on `{name}`: it runs {abs(fx['effect']) * 100:.1f}% "
                          f"{'slower' if fx['effect'] > 0 else 'faster'} when it goes second (p={fx['p']:.3g}). "
                          "Counterbalanced order keeps the verdict unbiased, but the interval is wider than it needs to be; "
                          "raise --warmup or make each run start from the same state.")
-    for name, r in sorted(rows.items()):
+    for name, r in sorted(measured.items()):
         sec = _seconds(r["unit"])
         if sec and not r["bigger_is_better"] and st.median(r["base"]) * sec < 0.5e-9:
             notes.append(f"`{name}` reports under 0.5 ns per iteration, less than one CPU cycle: the compiler probably "
@@ -328,7 +390,7 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     sizing = None
     if aa and results:
         plan_blocks = max(done, default_blocks(len(results), alpha))
-        found = detectable({n: dict(rows[n]) for n in rows}, plan_blocks, alpha)
+        found = detectable({n: dict(measured[n]) for n in measured}, plan_blocks, alpha)
         known = sorted(v for v in found.values() if v is not None)
         sizing = {"blocks": plan_blocks, "power": 0.8, "alpha": alpha, "benchmarks": found,
                   "median": st.median(known) if known else None, "undetectable": sum(v is None for v in found.values()),
@@ -349,7 +411,7 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         "host": {"os": (env.get("os") or {}).get("system"), "cpu": (env.get("cpu") or {}).get("model"), "grade": env.get("grade")},
         "elapsed_seconds": round(time.time() - started, 3),
         "counts": counts, "notes": notes, "benchmarks": results, "detectable": sizing, "order": order_log,
-        "parity": suite_parity(results, margin),
+        "parity": suite_parity(results, margin, unmeasured(cov)), "coverage": cov,
         "raw": {n: {"base": r["base"], "head": r["head"]} for n, r in rows.items()},
     }
 
@@ -489,7 +551,9 @@ def render(r: dict[str, Any]) -> str:
         lines += ["", (f"**Parity within ±{m:g}%:** shown for the whole suite: every benchmark's {round((1 - d['alpha']) * 100)}% "
                        f"interval lies inside ±{m:g}%." if par["verdict"] == "within" else
                        f"**Parity within ±{m:g}%:** not shown. {par['within']} of {len(r['benchmarks'])} benchmarks are within, "
-                       f"{par['beyond']} are past the margin, {par['inconclusive']} need more runs to tell."),
+                       f"{par['beyond']} are past the margin, {par['inconclusive']} need more runs to tell"
+                       + (f", and {par['unmeasured']} base benchmark(s) weren't measured (see the note below)."
+                          if par.get("unmeasured") else ".")),
                   "", "| Benchmark | Parity interval | Within ±" + f"{m:g}%? |", "|---|---:|---|"]
         for b in sorted(r["benchmarks"], key=lambda x: (["beyond", "inconclusive", "within"].index(x["parity"]["verdict"]), x["name"])):
             sign = -1 if b["bigger_is_better"] else 1

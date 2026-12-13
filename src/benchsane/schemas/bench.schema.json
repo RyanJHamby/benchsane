@@ -89,7 +89,20 @@
     "within": {"type": "integer", "minimum": 0},
     "beyond": {"type": "integer", "minimum": 0},
     "inconclusive": {"type": "integer", "minimum": 0},
+    "unmeasured": {"type": "integer", "minimum": 0, "description": "base benchmarks not compared (coverage only_base + intermittent + nonpositive); any makes the verdict not-shown"},
     "test": {"const": "intersection_union_tost"}
+   }
+  },
+  "coverage": {
+   "type": "object",
+   "description": "every benchmark name seen in a measured run, in exactly one list: compared, or the reason it wasn't",
+   "required": ["compared", "only_base", "only_head", "intermittent", "nonpositive"],
+   "properties": {
+    "compared": {"type": "array", "items": {"type": "string"}, "description": "benchmarks with a verdict"},
+    "only_base": {"type": "array", "items": {"type": "string"}, "description": "never in the candidate's output: removed or renamed by the change"},
+    "only_head": {"type": "array", "items": {"type": "string"}, "description": "new in the candidate: no baseline to compare against"},
+    "intermittent": {"type": "array", "items": {"type": "string"}, "description": "on both sides but missing from some runs, so the pairs can't line up"},
+    "nonpositive": {"type": "array", "items": {"type": "string"}, "description": "in every run, but some value was zero or negative"}
    }
   },
   "detectable": {
