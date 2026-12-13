@@ -71,7 +71,34 @@ benchmarks (12 rounds for 2 benchmarks, 16 for 40). If a run has too few rounds 
 summary says so. Use `max-minutes` to cap the time. benchsane never stops below the minimum.
 
 Shorten your suite's own repetition (e.g. `-benchtime`, `--benchmark-min-rounds`) before you cut rounds.
-Many short paired rounds beat a few long ones on noisy runners.
+Many short paired rounds beat a few long ones on noisy runners. benchsane does the repetition, so the suite's
+own can go:
+
+| Harness | Shorter per-run settings |
+|---|---|
+| criterion | `cargo bench -- --output-format bencher --warm-up-time 0.5 --measurement-time 1` |
+| Google Benchmark | drop `--benchmark_repetitions`, add `--benchmark_min_time=0.1s` (`0.1` before v1.8) |
+| go test | `-benchtime=200ms` (or a fixed count such as `-benchtime=1000x`) |
+| pytest-benchmark | `--benchmark-max-time=0.1` |
+
+In field tests, suites that take 4 to 5 minutes per run at their own defaults (23 criterion benchmarks; 116 Google
+Benchmark cases with 3 repetitions) take hours at benchsane's 22 to 34 runs. Shorten them first. [COST.md](COST.md)
+has each harness's defaults and `--budget-minutes`.
+
+## Each checkout is a fresh worktree
+
+benchsane measures the base and the PR in temporary git worktrees, so anything set up only in your main checkout
+is not there:
+
+- **Python environments.** A virtualenv or editable install in the main checkout isn't seen by the worktrees.
+  In a src layout, an editable install points at the main checkout's code, so both sides would measure the same
+  code. Build the environment in each worktree with `setup`, e.g. `setup: uv sync --all-extras` or
+  `setup: python -m venv .venv && .venv/bin/pip install -e .`, and run the suite from that environment.
+- **Per-directory toolchain pins.** `rustup override set`, `pyenv local`, `.tool-versions` handled by a shell hook,
+  and direnv are tied to the directory. They don't follow into the worktree. On a field test,
+  `rustup override set nightly` silently gave stable and the build failed. Set the toolchain for the job instead:
+  `rustup default nightly`, `pyenv global`, or the `toolchain:` input of your setup action. A `rust-toolchain.toml`
+  committed in the repository does work, because it is part of the checkout.
 
 ## How small a change can your suite catch?
 
