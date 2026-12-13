@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Changed
+- The GitHub Action no longer pip-installs benchsane. It runs from the Action's own checkout (benchsane is standard-library only), so a run downloads nothing: no build backend fetched from PyPI on every run, and it works on air-gapped and GHES runners and on system Pythons that refuse pip installs (PEP 668). Each step runs benchsane from the checkout through a shell function, and nothing is written to `GITHUB_ENV` or `GITHUB_PATH`. It now stops with a clear error when `python3` is older than 3.10.
 - Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (about 22 suite runs per job at the defaults) and the measured detection rates up front.
 - `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.
 

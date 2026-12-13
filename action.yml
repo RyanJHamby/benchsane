@@ -74,8 +74,18 @@ outputs:
 runs:
   using: composite
   steps:
+    # No install: benchsane is standard-library only, so each step runs it straight from the Action's checkout
+    # through the `benchsane` shell function below. Nothing is downloaded (works on air-gapped and GHES runners,
+    # and on system Pythons that refuse pip installs under PEP 668). The source path goes on sys.path inside
+    # benchsane's own process only, so the benchmark suite it launches sees the environment unchanged, and
+    # nothing is written to GITHUB_ENV or GITHUB_PATH.
     - shell: bash
-      run: python3 -m pip install --quiet "$GITHUB_ACTION_PATH"
+      id: setup
+      run: |
+        python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null || {
+          echo "::error::benchsane needs Python 3.10 or newer as python3 (found: $(python3 --version 2>&1)). Add actions/setup-python before this step."
+          exit 1
+        }
     - if: inputs.mode == 'bench' || (inputs.mode == 'auto' && inputs.tool != '')
       id: bench
       shell: bash
@@ -91,6 +101,7 @@ runs:
         MIN_EFFECT: ${{ inputs.min-effect }}
         FAIL: ${{ inputs.fail-on-regression == 'true' || inputs.fail-on-alert == 'true' }}
       run: |
+        benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
         work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"
         echo "report=$work/run/summary.md" >> "$GITHUB_OUTPUT"
         echo "json=$work/run/bench.json" >> "$GITHUB_OUTPUT"
@@ -126,6 +137,7 @@ runs:
         MIN_EFFECT: ${{ inputs.min-effect }}
         FAIL: ${{ inputs.fail-on-regression }}
       run: |
+        benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
         args=(compare "$BASELINE" "$CANDIDATE" --min-effect "$MIN_EFFECT")
         [ "$FAIL" = "true" ] && args+=(--fail-on-regression)
         set +e
@@ -147,6 +159,7 @@ runs:
         RUNS: ${{ inputs.runs }}
         FAIL: ${{ inputs.fail-on-verdict-against }}
       run: |
+        benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
         # The PR description is untrusted: it only ever reaches benchsane as a file, never through the shell.
         work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"; report="$work/report.md"
         echo "report=$report" >> "$GITHUB_OUTPUT"
@@ -173,6 +186,7 @@ runs:
         if [ ! -s "$work/check.json" ]; then exit "$rc"; fi
         python3 - "$work/check.json" "$report" <<'PY'
         import json, os, sys
+        sys.path.insert(0, os.path.join(os.environ["GITHUB_ACTION_PATH"], "src"))
         from benchsane import check
         c = json.load(open(sys.argv[1]))
         open(sys.argv[2], "w").write(check.render(c))
