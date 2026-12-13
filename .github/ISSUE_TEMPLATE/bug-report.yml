@@ -1,0 +1,29 @@
+name: Bug report
+description: benchsane crashed, misread an output file, or did something its docs say it doesn't
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Command or workflow
+      description: The benchsane command or the workflow step, with inputs. Remove anything private.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `benchsane doctor`
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: benchsane version (`benchsane --version`) or Action ref
+    validations:
+      required: true
