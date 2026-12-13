@@ -1,5 +1,5 @@
 {
- "$comment": "Every number benchsane's docs publish from its own data: value, dataset, script and the output text it comes from. tests/test_numbers.py checks the docs against it; scripts/reproduce.sh regenerates it from the raw data.",
+ "$comment": "Every number benchsane's docs publish from its own data: value, dataset, script and the output text it comes from. tests/test_numbers.py checks the docs against it; scripts/reproduce.sh regenerates it from the raw data. Keys prefixed exploratory_ come from the run the method was chosen on; holdout_ keys come from the pre-registered held-out run. Launch copy quotes holdout_ values.",
  "datasets": {
   "calibrate-48699042389": {
    "source": "https://github.com/RyanJHamby/benchsane/actions/runs/48699042389",
@@ -7,7 +7,35 @@
    "artifacts": 29,
    "artifacts_expire": "2027-03-11",
    "sha256": "bd7c90c9382c10ff81baa81ddbd4533fce727fd3f71c7a3c12855142f8bd65e0",
-   "digest_rule": "sha256 of the sorted lines '<path relative to the extract dir>\\0<sha256 of the file>' over every */*/calibration.json, joined by newlines"
+   "digest_rule": "sha256 of the sorted lines '<path relative to the extract dir>\\0<sha256 of the file>' over every */*/calibration.json, joined by newlines",
+   "role": "exploratory: the data the sign test and defaults were chosen on",
+   "recorded": {
+    "scripts/threshold_vs_paired.py": "docs/calibration/threshold-vs-paired.md",
+    "scripts/methodology_table.py": "docs/METHODOLOGY.md"
+   },
+   "pinned": {
+    "url": "https://github.com/RyanJHamby/benchsane/releases/download/calibration-data/calibration-48699042389.tar.gz",
+    "tar_sha256": "fb1ed46a76a2045f61a8d8f91cd006f08dbbe3b7a4ee257ec49918b9defa223e",
+    "check": "gunzip -c FILE | shasum -a 256"
+   }
+  },
+  "calibrate-49049675601": {
+   "source": "https://github.com/RyanJHamby/benchsane/actions/runs/49049675601",
+   "commit": "0c9e2be",
+   "artifacts": 30,
+   "artifacts_expire": "2027-03-13",
+   "sha256": "77ea7fe75aedaac75a8bc4fdba1464e39bf5d3c74250798a7ab8ff377a9e015a",
+   "digest_rule": "sha256 of the sorted lines '<path relative to the extract dir>\\0<sha256 of the file>' over every */*/calibration.json, joined by newlines",
+   "role": "held-out: pre-registered in journal/decisions.md before dispatch, scored blind",
+   "recorded": {
+    "scripts/threshold_vs_paired.py": "docs/calibration/holdout-49049675601.md",
+    "scripts/blind_score.py": "docs/calibration/holdout-49049675601.md"
+   },
+   "pinned": {
+    "url": "https://github.com/RyanJHamby/benchsane/releases/download/calibration-data/calibration-49049675601.tar.gz",
+    "tar_sha256": "5f4535ccab4a5daf18518d9e5e79f77308b8d0fd1c1e112ece6f1bd3e6e683ff",
+    "check": "gunzip -c FILE | shasum -a 256"
+   }
   }
  },
  "external": {
@@ -22,7 +50,7 @@
   }
  },
  "numbers": {
-  "job_speed_spread_ubuntu": {
+  "exploratory_job_speed_spread_ubuntu": {
    "value": "2.34x",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -32,7 +60,7 @@
    "label": "Loop iterations that fit in ~100 ms, fastest vs slowest of 10 jobs, ubuntu-latest",
    "dataset": "calibrate-48699042389"
   },
-  "threshold110_fpr_ubuntu": {
+  "exploratory_threshold110_fpr_ubuntu": {
    "value": "32.6%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -43,7 +71,7 @@
    "label": "No change: alert at 110% against another job's value, ubuntu-latest",
    "dataset": "calibrate-48699042389"
   },
-  "threshold110_fpr_arm": {
+  "exploratory_threshold110_fpr_arm": {
    "value": "23.3%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -53,7 +81,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "threshold200_fpr_ubuntu": {
+  "exploratory_threshold200_fpr_ubuntu": {
    "value": "2.2%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -63,7 +91,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "threshold200_fpr_arm": {
+  "exploratory_threshold200_fpr_arm": {
    "value": "0.0%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -73,7 +101,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "threshold200_power10_ubuntu": {
+  "exploratory_threshold200_power10_ubuntu": {
    "value": "4.1%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -83,7 +111,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "threshold110_power10_ubuntu": {
+  "exploratory_threshold110_power10_ubuntu": {
    "value": "50.0%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -93,7 +121,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "paired10_fpr_ubuntu": {
+  "exploratory_paired10_fpr_ubuntu": {
    "value": "1.5%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -103,7 +131,7 @@
    "count": "15/1000",
    "dataset": "calibrate-48699042389"
   },
-  "paired10_fpr_arm": {
+  "exploratory_paired10_fpr_arm": {
    "value": "2.0%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -113,7 +141,7 @@
    "count": "20/1000",
    "dataset": "calibrate-48699042389"
   },
-  "paired10_power5_ubuntu": {
+  "exploratory_paired10_power5_ubuntu": {
    "value": "28.2%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -123,7 +151,7 @@
    "count": "282/1000",
    "dataset": "calibrate-48699042389"
   },
-  "paired30_power5_ubuntu": {
+  "exploratory_paired30_power5_ubuntu": {
    "value": "85.6%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -133,7 +161,7 @@
    "count": "856/1000",
    "dataset": "calibrate-48699042389"
   },
-  "paired10_power10_ubuntu": {
+  "exploratory_paired10_power10_ubuntu": {
    "value": "75.5%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -143,7 +171,7 @@
    "count": "755/1000",
    "dataset": "calibrate-48699042389"
   },
-  "paired10_power10_arm": {
+  "exploratory_paired10_power10_arm": {
    "value": "81.0%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -153,7 +181,7 @@
    "count": "810/1000",
    "dataset": "calibrate-48699042389"
   },
-  "paired30_power10_ubuntu": {
+  "exploratory_paired30_power10_ubuntu": {
    "value": "100.0%",
    "script": "scripts/threshold_vs_paired.py",
    "match": [
@@ -163,7 +191,7 @@
    "count": "1000/1000",
    "dataset": "calibrate-48699042389"
   },
-  "m_fpr99_ubuntu": {
+  "exploratory_m_fpr99_ubuntu": {
    "value": "0.1%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -172,7 +200,7 @@
    "count": "1/1000",
    "dataset": "calibrate-48699042389"
   },
-  "m_fpr99_arm": {
+  "exploratory_m_fpr99_arm": {
    "value": "0.5%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -181,7 +209,7 @@
    "count": "5/1000",
    "dataset": "calibrate-48699042389"
   },
-  "m_fpr99_macos": {
+  "exploratory_m_fpr99_macos": {
    "value": "0.7%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -190,7 +218,7 @@
    "count": "6/900",
    "dataset": "calibrate-48699042389"
   },
-  "m_power5_ubuntu": {
+  "exploratory_m_power5_ubuntu": {
    "value": "85.6%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -199,7 +227,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "m_power5_arm": {
+  "exploratory_m_power5_arm": {
    "value": "90.1%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -208,7 +236,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "m_power5_macos": {
+  "exploratory_m_power5_macos": {
    "value": "39.9%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -217,7 +245,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "m_mde_ubuntu": {
+  "exploratory_m_mde_ubuntu": {
    "value": "4.3%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -226,7 +254,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "m_mde_arm": {
+  "exploratory_m_mde_arm": {
    "value": "4.1%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -235,7 +263,7 @@
    ],
    "dataset": "calibrate-48699042389"
   },
-  "m_mde_macos": {
+  "exploratory_m_mde_macos": {
    "value": "7.4%",
    "script": "scripts/methodology_table.py",
    "match": [
@@ -243,6 +271,213 @@
     "| 7.4% |"
    ],
    "dataset": "calibrate-48699042389"
+  },
+  "holdout_job_speed_spread_ubuntu": {
+   "value": "1.81x",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "(1.81x)"
+   ],
+   "dataset": "calibrate-49049675601",
+   "label": "Loop iterations that fit in ~100 ms, fastest vs slowest of 10 jobs, ubuntu-latest"
+  },
+  "holdout_threshold110_fpr_ubuntu": {
+   "value": "20.5%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "No change, threshold",
+    "alert at 110%: 20.5%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_threshold110_fpr_arm": {
+   "value": "26.7%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-24.04-arm",
+    "No change, threshold",
+    "alert at 110%: 26.7%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_threshold200_fpr_ubuntu": {
+   "value": "0.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "No change, threshold",
+    "alert at 200%: 0.0%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_threshold200_fpr_arm": {
+   "value": "0.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-24.04-arm",
+    "No change, threshold",
+    "alert at 200%: 0.0%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_threshold200_power10_ubuntu": {
+   "value": "1.0%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "Planted 10% slowdown, threshold",
+    "alert at 200%: 1.0%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_threshold110_power10_ubuntu": {
+   "value": "49.3%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "Planted 10% slowdown, threshold",
+    "alert at 110%: 49.3%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired10_fpr_ubuntu": {
+   "value": "2.4%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "paired sign test, 10 runs: 24/1000 = 2.4%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired10_fpr_arm": {
+   "value": "1.5%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-24.04-arm",
+    "paired sign test, 10 runs: 15/1000 = 1.5%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired30_fpr_ubuntu": {
+   "value": "4.3%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "paired sign test, 30 runs: 43/1000 = 4.3%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired30_fpr_arm": {
+   "value": "4.2%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-24.04-arm",
+    "paired sign test, 30 runs: 42/1000 = 4.2%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired10_power5_ubuntu": {
+   "value": "37.8%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "Planted 5%, benchsane paired, 10 runs: 378/1000 = 37.8%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired30_power5_ubuntu": {
+   "value": "91.4%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "Planted 5%, benchsane paired, 30 runs: 914/1000 = 91.4%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired10_power10_ubuntu": {
+   "value": "81.3%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "Planted 10%, benchsane paired, 10 runs: 813/1000 = 81.3%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired10_power10_arm": {
+   "value": "81.1%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-24.04-arm",
+    "Planted 10%, benchsane paired, 10 runs: 811/1000 = 81.1%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired30_power10_ubuntu": {
+   "value": "99.9%",
+   "script": "scripts/threshold_vs_paired.py",
+   "match": [
+    "## Raw output: scripts/threshold_vs_paired.py",
+    "## ubuntu-latest",
+    "Planted 10%, benchsane paired, 30 runs: 999/1000 = 99.9%"
+   ],
+   "dataset": "calibrate-49049675601"
+  },
+  "holdout_paired10_fpr_ubuntu_ci": {
+   "value": "[1.5, 3.6]",
+   "script": "scripts/blind_score.py",
+   "match": [
+    "## Raw output: scripts/blind_score.py",
+    "ubuntu-latest     10 runs  false alarms, no change    24/1000 =   2.4%  CP95 [1.5, 3.6]"
+   ],
+   "dataset": "calibrate-49049675601",
+   "label": "two-sided 95% Clopper-Pearson interval, percent"
+  },
+  "holdout_paired10_fpr_arm_ci": {
+   "value": "[0.8, 2.5]",
+   "script": "scripts/blind_score.py",
+   "match": [
+    "## Raw output: scripts/blind_score.py",
+    "ubuntu-24.04-arm  10 runs  false alarms, no change    15/1000 =   1.5%  CP95 [0.8, 2.5]"
+   ],
+   "dataset": "calibrate-49049675601",
+   "label": "two-sided 95% Clopper-Pearson interval, percent"
+  },
+  "holdout_paired10_power10_ubuntu_ci": {
+   "value": "[78.7, 83.7]",
+   "script": "scripts/blind_score.py",
+   "match": [
+    "## Raw output: scripts/blind_score.py",
+    "ubuntu-latest     10 runs  planted 10% caught        813/1000 =  81.3%  CP95 [78.7, 83.7]"
+   ],
+   "dataset": "calibrate-49049675601",
+   "label": "two-sided 95% Clopper-Pearson interval, percent"
+  },
+  "holdout_paired10_power5_ubuntu_ci": {
+   "value": "[34.8, 40.9]",
+   "script": "scripts/blind_score.py",
+   "match": [
+    "## Raw output: scripts/blind_score.py",
+    "ubuntu-latest     10 runs  planted 5% caught         378/1000 =  37.8%  CP95 [34.8, 40.9]"
+   ],
+   "dataset": "calibrate-49049675601",
+   "label": "two-sided 95% Clopper-Pearson interval, percent"
   }
  }
 }
