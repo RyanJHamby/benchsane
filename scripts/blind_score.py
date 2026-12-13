@@ -8,8 +8,8 @@
 2. The scorer reads blinded_trials.json alone and calls each trial with the frozen method: the exact two-sided
    sign test (benchsane.bench.sign_p) at alpha 0.05 on the first 10 and on all 30 pairs, keeping the direction.
    The calls go to OUT_DIR/calls.json before the key is opened.
-3. The key is joined back, and rates get two-sided 95% Clopper-Pearson intervals (exact, from the beta
-   distribution via the regularized incomplete beta function, implemented here so no dependency is needed).
+3. The key is joined back, and rates get two-sided 95% Clopper-Pearson intervals (exact, from the
+   binomial tails, summed exactly and inverted by bisection, so no dependency is needed).
 """
 import glob
 import json
@@ -63,43 +63,32 @@ def score(out):
         json.dump(calls, f)
 
 
-def _betainc(a, b, x):
-    """Regularized incomplete beta I_x(a, b), continued fraction (Numerical Recipes, Lentz)."""
-    if x <= 0:
-        return 0.0
-    if x >= 1:
+def _binom_cdf(k, n, p):
+    """P(X <= k) for X ~ Binomial(n, p), summed exactly in log space."""
+    if p <= 0:
         return 1.0
-    if x > (a + 1) / (a + b + 2):
-        return 1.0 - _betainc(b, a, 1.0 - x)
-    lbeta = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
-    front = math.exp(lbeta + a * math.log(x) + b * math.log1p(-x)) / a
-    c, d, f = 1.0, 0.0, 1.0
-    for i in range(1, 400):
-        m = i // 2
-        num = 1.0 if i == 1 else (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) if i % 2 == 1 else
-                                  -((a + m) * (a + b + m) * x) / ((a + 2 * m) * (a + 2 * m + 1)))
-        if i == 1:
-            num = 1.0
-        d = 1.0 + num * d
-        d = 1.0 / (d if abs(d) > 1e-300 else 1e-300)
-        c = 1.0 + num / c if abs(c) > 1e-300 else 1.0 + num / 1e-300
-        f *= c * d
-        if abs(c * d - 1.0) < 1e-15:
-            break
-    return front * (f - 1.0)
+    if p >= 1:
+        return 1.0 if k >= n else 0.0
+    lp, lq = math.log(p), math.log1p(-p)
+    terms = [math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq
+             for i in range(k + 1)]
+    top = max(terms)
+    return min(1.0, math.exp(top) * sum(math.exp(t - top) for t in terms))
 
 
-def _beta_ppf(q, a, b):
+def _solve(f, target):
+    """p in (0, 1) with f(p) == target, for f decreasing in p (bisection, 100 halvings)."""
     lo, hi = 0.0, 1.0
     for _ in range(100):
         mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if _betainc(a, b, mid) < q else (lo, mid)
+        lo, hi = (mid, hi) if f(mid) > target else (lo, mid)
     return (lo + hi) / 2
 
 
 def clopper_pearson(k, n):
-    lo = 0.0 if k == 0 else _beta_ppf(0.025, k, n - k + 1)
-    hi = 1.0 if k == n else _beta_ppf(0.975, k + 1, n - k)
+    # Exact Clopper-Pearson: lo solves P(X >= k | lo) = 2.5%, hi solves P(X <= k | hi) = 2.5%.
+    lo = 0.0 if k == 0 else _solve(lambda p: _binom_cdf(k - 1, n, p), 0.975)
+    hi = 1.0 if k == n else _solve(lambda p: _binom_cdf(k, n, p), 0.025)
     return lo, hi
 
 
