@@ -157,3 +157,11 @@ Ryan's run of maintainer-setup.sh hung for over 20 minutes on the local pytest s
 ## 2026-12-12 (agent/coverage-linux-only)
 
 On Ryan's Mac the suite passed (191) but coverage was 78.4%, against 83% on Linux. Nothing is missing on macOS. doctor.py (33% there) and capture.py read /proc, /sys and Linux tools, so those branches can't run on a Mac. The 82 floor was measured on Linux. The setup script would also have added `--cov` to every CI cell, including macOS, which would have turned CI red. Now the floor applies on Linux only, in CI (`${{ runner.os == 'Linux' && '--cov ...' }}`) and in the local check (`uname -s`). The test run itself is the same everywhere. I didn't lower the floor.
+
+## 2026-12-13 (amendment to the held-out pre-registration, before any held-out data was downloaded)
+
+Committed while run 49049675601 is still running and before any of its artifacts were downloaded or looked at.
+
+- **Secondary analyses added:** Wilcoxon signed-rank and a one-sample t-test on the paired log-ratios, and Mann-Whitney U on the unpaired samples, scored by `scripts/method_comparison.py` exactly as it stands in this commit. They get the same pass bars as the primary analysis: on both Linux labels, the 10-run false-alarm rate's Clopper-Pearson 95% upper bound is at most 5%. Their power at 10 runs on 5% and 10% slowdowns is reported with intervals next to the sign test's. These analyses don't change the method the held-out run tests: the sign test stays primary.
+- **Why:** run 48699042389 showed these tests with more power at 10 runs (ubuntu-latest, 5% slowdowns: 45–53% vs 28.2%) and false alarms within 5%. That came from the same data that picked the sign test, so only held-out data can confirm it.
+- **Blind scoring:** the primary analysis is also run through `scripts/blind_score.py` (this commit): trials are shuffled under random ids with runner and kind removed, called, and only then joined to the key. On run 48699042389 it reproduced every published sign-test rate exactly. The frozen `scripts/threshold_vs_paired.py` still produces the threshold rows; those compare values from different jobs, so they get no exact interval and are compared by value, reported as such.
