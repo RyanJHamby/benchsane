@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- `scripts/readiness.sh`: the must-pass release checks as code (offline install of the wheel, version pins, PyPI-safe links, try-it twice, bench on a planted slowdown, `verify` on an untouched and a tampered run, every schema, the Action's from-source path, the numbers registry), writing a JSON report. `--published X.Y.Z` checks PyPI, the tag, pip, uvx and the Action's clone line after a release. The release workflow template runs both: the first gates publishing, the second runs after it.
 - `--timeout` on `bench` and `check` (default 3600 s per suite or command run) and on `ab` (off by default). A hung run is stopped with its whole process group and the job fails with a message, instead of sitting until the CI job's own limit.
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 

@@ -61,3 +61,11 @@ def test_source_files_carry_spdx_headers() -> None:
     header = "# SPDX-License-Identifier: Apache-2.0"
     missing = [p.name for p in (ROOT / "src" / "benchsane").glob("*.py") if header not in p.read_text().splitlines()[:2]]
     assert not missing, missing
+
+
+def test_release_workflow_is_gated_on_readiness() -> None:
+    wf = (ROOT / "docs" / "maintainers" / "release.workflow.yml").read_text()
+    build = wf[wf.index("  build:"): wf.index("  attest:")]
+    assert "bash scripts/readiness.sh dist/*.whl" in build  # before upload, in the job every publish step needs
+    assert 'bash scripts/readiness.sh --published "${GITHUB_REF_NAME#v}"' in wf
+    assert (ROOT / "scripts" / "readiness.sh").stat().st_mode & 0o111
