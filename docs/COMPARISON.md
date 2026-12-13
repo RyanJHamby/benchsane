@@ -35,6 +35,8 @@ benchsane builds on them:
   threshold.
 - **[benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat)** (Go) compares two sets of runs with a
   Mann-Whitney test; it doesn't run anything itself.
+- **[mew](https://mew.readthedocs.io/)** (Python, on Google Benchmark) runs micro-benchmarks and gates on a percent
+  threshold between saved result files, flagging rows whose coefficient of variation is above 25% as too noisy.
 - **Instruction counting** ([iai-callgrind](https://crates.io/crates/iai-callgrind), CodSpeed's CPU simulation)
   avoids wall-clock noise altogether, at the cost of not seeing I/O, syscalls and real cache or thread effects.
 
@@ -74,5 +76,6 @@ the better choice: tango and zenbench, for instance, measure inside one process 
 - cbdr: [README](https://github.com/asayers/cbdr).
 - asv on GitHub Actions: [Quansight Labs, Aug 2021](https://labs.quansight.org/blog/github-actions-benchmarks).
 - tango: [docs.rs](https://docs.rs/crate/tango-bench/latest); perfgate: [paired mode source](https://docs.rs/perfgate-app/0.15.0/src/perfgate_app/paired.rs.html); zenbench: [METHODOLOGY](https://docs.rs/crate/zenbench/0.1.0/source/METHODOLOGY.md).
+- mew: [comparisons and regression gating](https://mew.readthedocs.io/en/latest/guide/regressions.html), [PyPI](https://pypi.org/project/mew-bench/).
 - openpgpjs action: [README](https://github.com/openpgpjs/github-action-pull-request-benchmark).
 - CodSpeed: [CPU simulation](https://codspeed.io/docs/instruments/cpu), [walltime and macro runners](https://codspeed.io/docs/instruments/walltime).

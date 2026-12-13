@@ -9,6 +9,10 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 
 ### Fixed
+- README links are absolute, so they work on the PyPI project page (36 were relative), with a test. Source files carry SPDX license headers, with a test.
+- The README try-it uses a fresh `mktemp -d` directory, so pasting it twice works, and explains why the measured change differs between runs. It says `uvx` and the plugin's MCP server need uv, and that `calibrate --trials 50` takes hours.
+- METHODOLOGY labels the 85.6% row "planted 5%" like the calibration page, and says why the wall-time change is about 4.5%.
+- Sources: Phoronix Test Suite and AIPerf link to their official repositories, and the Skill-versus-MCP note cites Anthropic's docs instead of aggregator blogs. mew added to the comparison.
 - Clear one-line errors instead of tracebacks: a command that doesn't exist in the checkout, a directory that isn't a git repository, a base or head ref that isn't in the clone (with a `fetch-depth: 0` / `GIT_DEPTH: 0` / `git fetch --unshallow` hint for shallow clones), and suite output that is valid JSON in the wrong shape.
 - Progress on a non-terminal (CI logs) prints about ten lines instead of one carriage-return line per round. `calibrate` prints an estimate of how long it will take.
 - Times in summaries use a readable unit (850.5 µs, not 0.0008505 s).
