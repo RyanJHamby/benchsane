@@ -8,9 +8,11 @@ from pathlib import Path
 
 import pytest
 
+import benchsane
+
 ROOT = Path(__file__).resolve().parents[1]
 
-pytestmark = pytest.mark.skipif(not shutil.which("benchsane") or not shutil.which("bash"), reason="needs bash and benchsane on PATH")
+pytestmark = pytest.mark.skipif(not shutil.which("bash") or not shutil.which("python3"), reason="needs bash and python3")
 
 
 def step_script(step_id="claim"):
@@ -24,6 +26,20 @@ def step_script(step_id="claim"):
             break
         body.append(line[8:])
     return "\n".join(body) + "\n"
+
+
+def with_action_setup(tmp_path, env):
+    """Run the Action's setup step (no install: a `benchsane` shim over the checkout's src) and apply what it
+    writes to GITHUB_PATH and GITHUB_ENV, as the runner would for the following steps."""
+    gh_path, gh_env = tmp_path / "gh_path", tmp_path / "gh_env"
+    rt = Path(env["RUNNER_TEMP"])
+    rt.mkdir(exist_ok=True)
+    setup_env = dict(env, GITHUB_ACTION_PATH=str(ROOT), GITHUB_PATH=str(gh_path), GITHUB_ENV=str(gh_env))
+    subprocess.run(["bash", "-e", "-c", step_script("setup")], env=setup_env, check=True, capture_output=True, text=True)
+    env = dict(env)
+    env["PATH"] = os.pathsep.join(gh_path.read_text().split() + [env["PATH"]])
+    env.update(line.split("=", 1) for line in gh_env.read_text().splitlines() if "=" in line)
+    return env
 
 
 def repo_with_speedup(path):
@@ -52,7 +68,7 @@ def run_step(tmp_path, body, claim=""):
     env = dict(os.environ, GITHUB_EVENT_PATH=str(event), GITHUB_OUTPUT=str(out), GITHUB_STEP_SUMMARY=str(summary),
                RUNNER_TEMP=str(tmp_path / "rt"), COMMAND=f"{sys.executable} bench.py", SETUP="", CLAIM=claim, BASE=base,
                RUNS="12", FAIL="false")
-    (tmp_path / "rt").mkdir()
+    env = with_action_setup(tmp_path, env)
     p = subprocess.run(["bash", "-e", "-c", step_script("claim")], cwd=repo, env=env, capture_output=True, text=True, check=False)
     outputs = dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
     return p, outputs, summary.read_text()
@@ -100,6 +116,7 @@ def run_bench_step(tmp_path, **extra):
                TOOL="go", OUTPUT="out.txt", RUN=f"{sys.executable} bench.py", SETUP="", BASE=base, RUNS="8",
                MAX_MINUTES="", AA="false", MIN_EFFECT="0.01", FAIL="false")
     env.update(extra)
+    env = with_action_setup(tmp_path, env)
     p = subprocess.run(["bash", "-e", "-c", step_script("bench")], cwd=repo, env=env, capture_output=True, text=True, check=False)
     outputs = dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
     return p, outputs, summary.read_text() if summary.exists() else ""
@@ -129,3 +146,27 @@ def test_auto_mode_routes_on_tool():
     assert "default: auto" in text
     assert "inputs.mode == 'bench' || (inputs.mode == 'auto' && inputs.tool != '')" in text
     assert "inputs.mode == 'compare' || (inputs.mode == 'auto' && inputs.tool == '')" in text
+
+
+def test_setup_runs_from_source_without_installing(tmp_path):
+    """The Action never pip-installs: the shim runs the checkout's src, and only inside benchsane's process."""
+    env = with_action_setup(tmp_path, dict(os.environ, RUNNER_TEMP=str(tmp_path / "rt")))
+    shim = Path(env["PATH"].split(os.pathsep)[0]) / "benchsane"
+    assert "pip" not in step_script("setup")
+    v = subprocess.run([str(shim), "--version"], env=env, capture_output=True, text=True, check=True)
+    assert v.stdout.strip() == benchsane.__version__
+    where = subprocess.run([str(shim), "schema", "bench"], env=env, capture_output=True, text=True, check=False)
+    assert where.returncode == 0, where.stderr
+    assert "PYTHONPATH" not in shim.read_text()  # the suite benchsane launches must not inherit the source path
+
+
+def test_setup_refuses_old_python(tmp_path):
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "python3").write_text("#!/bin/sh\n[ \"$1\" = --version ] && echo 'Python 3.8.10' && exit 0\nexit 1\n")
+    (fake / "python3").chmod(0o755)
+    env = dict(os.environ, PATH=f"{fake}{os.pathsep}{os.environ['PATH']}", RUNNER_TEMP=str(tmp_path / "rt"),
+               GITHUB_ACTION_PATH=str(ROOT), GITHUB_PATH=str(tmp_path / "p"), GITHUB_ENV=str(tmp_path / "e"))
+    (tmp_path / "rt").mkdir()
+    p = subprocess.run(["bash", "-e", "-c", step_script("setup")], env=env, capture_output=True, text=True, check=False)
+    assert p.returncode == 1 and "3.10 or newer" in p.stdout and "3.8.10" in p.stdout

@@ -74,8 +74,26 @@ outputs:
 runs:
   using: composite
   steps:
+    # No install: benchsane is standard-library only, so it runs straight from the Action's checkout.
+    # Nothing is downloaded (works on air-gapped and GHES runners, and on system Pythons that refuse pip
+    # installs under PEP 668). The source path is added to sys.path inside benchsane's own process only,
+    # so the benchmark suite it launches sees the environment unchanged.
     - shell: bash
-      run: python3 -m pip install --quiet "$GITHUB_ACTION_PATH"
+      id: setup
+      run: |
+        python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null || {
+          echo "::error::benchsane needs Python 3.10 or newer as python3 (found: $(python3 --version 2>&1)). Add actions/setup-python before this step."
+          exit 1
+        }
+        bin="$RUNNER_TEMP/benchsane-bin"
+        mkdir -p "$bin"
+        cat > "$bin/benchsane" <<'SH'
+        #!/usr/bin/env bash
+        exec python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "${BENCHSANE_SRC:?}" "$@"
+        SH
+        chmod +x "$bin/benchsane"
+        echo "$bin" >> "$GITHUB_PATH"
+        echo "BENCHSANE_SRC=$GITHUB_ACTION_PATH/src" >> "$GITHUB_ENV"
     - if: inputs.mode == 'bench' || (inputs.mode == 'auto' && inputs.tool != '')
       id: bench
       shell: bash
@@ -173,6 +191,7 @@ runs:
         if [ ! -s "$work/check.json" ]; then exit "$rc"; fi
         python3 - "$work/check.json" "$report" <<'PY'
         import json, os, sys
+        sys.path.insert(0, os.environ["BENCHSANE_SRC"])
         from benchsane import check
         c = json.load(open(sys.argv[1]))
         open(sys.argv[2], "w").write(check.render(c))

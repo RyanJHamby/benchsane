@@ -4,6 +4,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+### Changed
+- The GitHub Action no longer pip-installs benchsane. It runs from the Action's own checkout (benchsane is standard-library only), so a run downloads nothing: no build backend fetched from PyPI on every run, and it works on air-gapped and GHES runners and on system Pythons that refuse pip installs (PEP 668). It now stops with a clear error when `python3` is older than 3.10.
+
 ## 0.3.0 - 2026-12-18
 
 ### Added
