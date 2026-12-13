@@ -68,7 +68,7 @@ benchmarks, and it is uniformly more powerful than Bonferroni.
 
 The smallest p-value the sign test can produce is `2 / 2^n`, when every block agrees. A change can
 therefore only be flagged when `2 / 2^n * m < alpha`. That gives a **minimum block count** that grows with
-suite size: 7 blocks for 2 benchmarks, 11 for 40, 14 for 300. benchsane defaults to `max(10, minimum + 4)`.
+suite size: 7 blocks for 2 benchmarks, 11 for 40, 14 for 300. benchsane defaults to `max(10, minimum + 4)`, rounded up to an even number so every base-first round has a PR-first partner.
 A run below the minimum is labelled as unable to flag anything, rather than reported as "no change".
 
 ## 4. Verdicts

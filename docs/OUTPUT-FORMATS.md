@@ -84,11 +84,25 @@ benchsane export samples.json --to claim               # Just the sentence
 
 | Code | Meaning |
 |---|---|
-| 0 | Success |
-| 1 | `doctor` graded the host `smoke` (or any warning with `--strict`), or a command run by `ab` failed |
-| 2 | Bad input or usage |
-| 3 | `compare --fail-on-regression` or `bench --fail-on-regression` found something slower |
-| 4 | `check --fail`: the verdict is against the claim; `evidence verify`: no block found |
+| 0 | Success, including a run that found regressions when no `--fail*` flag was given |
+| 1 | The run couldn't finish or produced nothing to judge (see the table below) |
+| 2 | Bad input or usage: a missing flag, an unreadable file, an output directory that already holds results |
+| 3 | `bench --fail-on-regression` or `compare --fail-on-regression` found a benchmark slower |
+| 4 | `check --fail`: the verdict is against the claim. `evidence verify`: no evidence block found |
+
+Code 1 per command:
+
+| Command | Exits 1 when |
+|---|---|
+| `bench`, `calibrate --tool` | A suite run or `setup` failed or timed out (`--timeout`, default 3600 s per run), a ref doesn't exist in the clone, the suite's output isn't in the expected shape, or no benchmark appeared in every run |
+| `ab` | A command exited non-zero, couldn't be started, or ran past `--timeout` |
+| `check` | `--claim-from` has no speed claim, or a command or `setup` failed, couldn't be started or timed out |
+| `doctor` | The host was graded `smoke`, or any warning with `--strict` |
+| `evidence verify` | A block's numbers, digest or claim sentence don't match its data |
+| `claims` | No speed claim found |
+| `plan` | No run count reaches the requested power |
+
+A run that aborts prints `Aborted:` and the reason on stderr, so a CI log shows why without rerunning. A ref missing from a shallow clone gets a hint (`fetch-depth: 0` on GitHub, `GIT_DEPTH: 0` on GitLab, or `git fetch --unshallow`).
 
 The meaning of each code is part of the stable interface (see [STABILITY.md](STABILITY.md)). A new failure condition gets a new code rather than reusing one.
 
