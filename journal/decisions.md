@@ -157,3 +157,7 @@ Ryan's run of maintainer-setup.sh hung for over 20 minutes on the local pytest s
 ## 2026-12-12 (agent/coverage-linux-only)
 
 On Ryan's Mac the suite passed (191) but coverage was 78.4%, against 83% on Linux. Nothing is missing on macOS. doctor.py (33% there) and capture.py read /proc, /sys and Linux tools, so those branches can't run on a Mac. The 82 floor was measured on Linux. The setup script would also have added `--cov` to every CI cell, including macOS, which would have turned CI red. Now the floor applies on Linux only, in CI (`${{ runner.os == 'Linux' && '--cov ...' }}`) and in the local check (`uname -s`). The test run itself is the same everywhere. I didn't lower the floor.
+
+## 2026-12-13 (agent/numbers-registry)
+
+The METHODOLOGY table had no committed script. `scripts/methodology_table.py` pools each runner label's shards from run 48699042389 and scores them with `calibrate.score` (exact sign interval, 30 blocks, levels 95% and 99%). Its output matched the published table to the last digit (0.1/0.5/0.7% false alarms, 85.6/90.1/39.9% power, 4.3/4.1/7.4% detectable), so the table is now that output verbatim, with the effective planted effect added (4.5% on ubuntu-latest, which is why the old label said ~4.5%). `scripts/reproduce.sh` with no arguments downloaded the 29 artifacts, matched the dataset digest bd7c90c9…65e0, and reproduced all 23 registered numbers and the recorded threshold-vs-paired output.

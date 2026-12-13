@@ -5,6 +5,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 ## Unreleased
 
 ### Added
+- `docs/numbers.json` registers every number the docs publish from benchsane's own data, with its dataset digest, script and the output line it comes from. `scripts/reproduce.sh` downloads the calibration run, checks the digest, reruns the scripts and confirms each number; `tests/test_numbers.py` fails when the README, llms.txt or COMPARISON quote a rate that isn't registered, or when the recorded output and the registry disagree. `scripts/methodology_table.py` regenerates the METHODOLOGY calibration table, which now shows the effective planted effect.
 - `--timeout` on `bench` and `check` (default 3600 s per suite or command run) and on `ab` (off by default). A hung run is stopped with its whole process group and the job fails with a message, instead of sitting until the CI job's own limit.
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
 
