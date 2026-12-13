@@ -46,3 +46,11 @@ def test_pinned_versions_in_docs_and_ci_templates() -> None:
 def test_citation_version() -> None:
     cff = (ROOT / "CITATION.cff").read_text()
     assert re.search(r"^version: (\S+)$", cff, re.M).group(1) == V  # type: ignore[union-attr]
+
+
+def test_release_workflow_is_gated_on_readiness() -> None:
+    wf = (ROOT / "docs" / "maintainers" / "release.workflow.yml").read_text()
+    build = wf[wf.index("  build:"): wf.index("  attest:")]
+    assert "bash scripts/readiness.sh dist/*.whl" in build  # before upload, in the job every publish step needs
+    assert 'bash scripts/readiness.sh --published "${GITHUB_REF_NAME#v}"' in wf
+    assert (ROOT / "scripts" / "readiness.sh").stat().st_mode & 0o111
