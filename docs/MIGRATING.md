@@ -53,7 +53,7 @@ round. Set the trigger to `pull_request`. A full example is in [action/bench.wor
 | (a `run:` step before the action) | `run` | Must write `output-file-path`. |
 | `fail-on-alert` | `fail-on-alert` or `fail-on-regression` | Fails the job if any benchmark is reliably slower by at least `min-effect`. |
 | `alert-threshold`, `fail-threshold` | `min-effect` (default 0.01) | Not a noise guard: a change smaller than this counts as no real change even when it's consistent. Noise is handled by the paired runs. |
-| `comment-on-alert`, `github-token` | see "PR comments" below | The action itself never needs a write token. |
+| `comment-on-alert`, `comment-always`, `github-token` | `mode: comment` in a second job; see "PR comments" below | The job that runs PR code never needs a write token. |
 | `summary-always` | always on | The verdict table goes to the job summary. |
 | `external-data-json-path`, `auto-push`, `gh-pages-branch` | none | No stored history is needed, because both sides are measured in the same job. You can keep github-action-benchmark on `push` to main for its charts. |
 | (none) | `setup` | Run once in each checkout before measuring, e.g. a build. |
@@ -127,10 +127,28 @@ they cost anyone time on a real PR.
 
 ## PR comments
 
-The job that runs the PR's code should not hold a write token. To post the summary as a comment, upload
-`${{ steps.benchsane.outputs.report }}` as an artifact and post it from a second job that has
-`pull-requests: write` and runs only for PRs from the same repository. A ready-made recipe will be
-added before 0.2.0.
+benchsane keeps one comment on the PR and edits it on every push, like `comment-always` with a sticky comment. The job that runs the PR's code keeps a read-only token: it uploads the report as an artifact, and a second job, which runs no PR code, posts it with `mode: comment`. [docs/action/bench.workflow.yml](action/bench.workflow.yml) has the whole workflow:
+
+```yaml
+      - if: always() && steps.benchsane.outputs.report != ''
+        uses: actions/upload-artifact@v7
+        with: {name: benchsane-report, path: "${{ steps.benchsane.outputs.report }}"}
+  comment:
+    needs: bench
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions: {pull-requests: write}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {name: benchsane-report}
+      - uses: RyanJHamby/benchsane@main
+        with: {mode: comment, report-file: summary.md}
+```
+
+- One comment per `comment-key` (default `benchsane`). In a matrix, pass the matrix value so each OS or toolchain keeps its own comment.
+- Only a comment by `comment-author` (default `github-actions[bot]`, the default token's identity) is edited. If `github-token` is a PAT or an app token, set `comment-author` to that account.
+- Commenting never fails the job. A missing permission, a fork PR or an API error prints a warning, and the verdict stays in the job summary and the bench job's exit code.
+- `comment-url` is the comment's URL.
 
 ## What the verdicts mean
 
