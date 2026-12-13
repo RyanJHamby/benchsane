@@ -13,6 +13,7 @@ BRANCH="maint/sync-github"
 # source in docs/maintainers  ->  destination in .github
 PAIRS=(
   "docs/maintainers/release.workflow.yml:.github/workflows/release.yml"
+  "docs/maintainers/selfbench.workflow.yml:.github/workflows/selfbench.yml"
 )
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }

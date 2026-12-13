@@ -11,7 +11,7 @@ pipeline {
         sh '''
           set -eu
           python3 -m venv .benchsane-venv
-          .benchsane-venv/bin/pip install --quiet benchsane==0.2.0
+          .benchsane-venv/bin/pip install --quiet benchsane==0.2.1
           git fetch --quiet --no-tags origin "+refs/heads/${CHANGE_TARGET}:refs/remotes/origin/${CHANGE_TARGET}"
           .benchsane-venv/bin/benchsane bench \
             --tool go \
