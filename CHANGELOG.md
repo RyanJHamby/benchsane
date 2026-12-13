@@ -9,6 +9,10 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (about 22 suite runs per job at the defaults) and the measured detection rates up front.
 - `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.
 
+### Fixed
+- `googlecpp`: output written with `--benchmark_report_aggregates_only=true` (only mean/median/stddev/cv rows) aborted with "no googlecpp benchmark results found". It now reads each benchmark's median aggregate. Rows with `error_occurred` (skipped benchmarks) are ignored instead of read as 0.
+- `benchmarkjs`: lines with text after the sample count, such as `... (96 runs sampled) Time: 10.67us`, are now read; before, a suite that printed them reported no benchmarks.
+
 ## 0.3.0 - 2026-12-18
 
 ### Added
