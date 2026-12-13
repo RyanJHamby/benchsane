@@ -110,6 +110,7 @@ The manifest records the benchsane version and a digest of its installed files; 
 | 2 | Bad input or usage: a missing flag, an unreadable file, an output directory that already holds results |
 | 3 | `bench --fail-on-regression` or `compare --fail-on-regression` found a benchmark slower |
 | 4 | `check --fail`: the verdict is against the claim. `evidence verify`: no evidence block found |
+| 5 | `bench --margin M --fail-unless-parity`: the suite wasn't shown within ±M (see [PARITY.md](PARITY.md)) |
 
 Code 1 per command:
 

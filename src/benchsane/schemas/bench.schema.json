@@ -32,7 +32,10 @@
     "ci_method": {"const": "sign_test_exact"},
     "correction": {"const": "holm"},
     "max_minutes": {"type": ["number", "null"]},
-    "min_blocks": {"type": "integer", "minimum": 2, "description": "fewest blocks at which a fully consistent change can pass Holm"}
+    "min_blocks": {"type": "integer", "minimum": 2, "description": "fewest blocks at which a fully consistent change can pass Holm"},
+    "margin": {"type": ["number", "null"], "exclusiveMinimum": 0, "exclusiveMaximum": 1, "description": "parity margin as a fraction (--margin); null when parity wasn't tested"},
+    "budget_minutes": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "time budget (--budget-minutes); null for a fixed run count"},
+    "measure_seconds": {"type": "number", "minimum": 0, "description": "wall time of the measured blocks, after worktrees, setup and warm-up"}
    }
   },
   "host": {"type": "object"},
@@ -59,11 +62,35 @@
      "ci_level": {"type": "number", "minimum": 0, "maximum": 1},
      "p": {"type": "number", "minimum": 0, "maximum": 1},
      "p_holm": {"type": "number", "minimum": 0, "maximum": 1},
-     "verdict": {"enum": ["slower", "faster", "below-threshold", "no-detectable-difference"]}
+     "verdict": {"enum": ["slower", "faster", "below-threshold", "no-detectable-difference"]},
+     "parity": {
+      "type": "object",
+      "description": "present with --margin: TOST, each side at alpha/2, from the exact sign interval at level 1 - alpha (the change interval)",
+      "required": ["margin", "verdict", "ci", "ci_level"],
+      "properties": {
+       "margin": {"type": "number"},
+       "verdict": {"enum": ["within", "beyond", "inconclusive"]},
+       "ci": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+       "ci_level": {"type": "number"}
+      }
+     }
     }
    }
   },
   "notes": {"type": "array", "items": {"type": "string"}},
+  "parity": {
+   "type": ["object", "null"],
+   "description": "suite parity (intersection-union of the per-benchmark tests); null without --margin",
+   "required": ["margin", "verdict", "within", "beyond", "inconclusive", "test"],
+   "properties": {
+    "margin": {"type": "number"},
+    "verdict": {"enum": ["within", "not-shown"]},
+    "within": {"type": "integer", "minimum": 0},
+    "beyond": {"type": "integer", "minimum": 0},
+    "inconclusive": {"type": "integer", "minimum": 0},
+    "test": {"const": "intersection_union_tost"}
+   }
+  },
   "detectable": {
    "description": "A/A runs only: per benchmark, the smallest change a run of `blocks` would flag with probability `power`",
    "type": ["object", "null"],

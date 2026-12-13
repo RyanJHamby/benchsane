@@ -300,7 +300,20 @@ def _parse_cpus(spec):
     return set(_cpu_list(spec))
 
 
+def _fraction(text: str) -> float:
+    v = float(text)
+    if not 0 < v < 1:
+        raise argparse.ArgumentTypeError(f"{text} is not a fraction between 0 and 1 (0.03 means 3%)")
+    return v
+
+
 def cmd_bench(args):
+    if args.fail_unless_parity and args.margin is None:
+        print("--fail-unless-parity needs --margin", file=sys.stderr)
+        return 2
+    if args.budget_minutes is not None and args.budget_minutes <= 0:
+        print("--budget-minutes must be positive", file=sys.stderr)
+        return 2
     progress = _progress
     if args.out and os.path.exists(os.path.join(args.out, "manifest.json")):
         print(f"{args.out} already holds a run; choose a new directory.", file=sys.stderr)
@@ -312,7 +325,7 @@ def cmd_bench(args):
                                 warmup=args.warmup, max_minutes=args.max_minutes, aa=args.aa, seed=args.seed,
                                 alpha=args.alpha, min_effect=args.min_effect, progress=progress,
                                 cpus=_parse_cpus(args.cpus) if args.cpus else None, timeout=args.timeout or None,
-                                log=log if args.out else None)
+                                log=log if args.out else None, margin=args.margin, budget_minutes=args.budget_minutes)
     except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
         detail = getattr(e, "stderr", None) or ""
         print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
@@ -326,7 +339,9 @@ def cmd_bench(args):
     if not r["benchmarks"]:
         print("No benchmark appeared in every run; nothing to compare.", file=sys.stderr)
         return 1
-    return 3 if args.fail_on_regression and r["counts"]["slower"] else 0
+    if args.fail_on_regression and r["counts"]["slower"]:
+        return 3
+    return 5 if args.fail_unless_parity and r["parity"]["verdict"] != "within" else 0
 
 
 def cmd_verify(args):
@@ -539,6 +554,11 @@ def parser():
     bn.add_argument("--cpus", help="pin the suite to these CPUs, e.g. 2-5 or 0,2,4 (Linux); on hybrid CPUs, the performance cores")
     bn.add_argument("--out", help="directory for bench.json and summary.md")
     bn.add_argument("--fail-on-regression", action="store_true", help="exit 3 if any benchmark is slower (same as compare)")
+    bn.add_argument("--margin", type=_fraction, help="also test parity: is every benchmark within +-this fraction (0.03 = 3%%)? "
+                    "Equivalence test (TOST) per benchmark, intersection-union for the suite")
+    bn.add_argument("--fail-unless-parity", action="store_true", help="with --margin: exit 5 unless the whole suite is shown within the margin")
+    bn.add_argument("--budget-minutes", type=float, help="spend this much time instead of a fixed run count: keep adding runs while "
+                    "the next pair fits (up to --runs, else 200). More runs catch smaller changes")
     bn.add_argument("--json", action="store_true")
     bn.set_defaults(fn=cmd_bench)
 

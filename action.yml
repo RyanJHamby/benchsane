@@ -25,6 +25,15 @@ inputs:
   aa:
     description: "bench mode: run the base against itself, to see how noisy your suite is on this runner"
     default: "false"
+  margin:
+    description: "bench mode: also test parity, i.e. whether every benchmark is within +-this fraction (0.03 = 3%); empty to skip"
+    default: ""
+  fail-unless-parity:
+    description: "bench mode, with margin: fail the job unless the whole suite is shown within the margin"
+    default: "false"
+  budget-minutes:
+    description: "bench mode: spend this many minutes instead of a fixed run count; more runs catch smaller changes (empty for a fixed count)"
+    default: ""
   baseline:
     description: "compare mode: baseline result file (hyperfine, Google Benchmark, pyperf or plain numbers)"
     default: ""
@@ -56,6 +65,9 @@ inputs:
     description: "claim mode: fail the job when the verdict is smaller-than-claimed, not-supported or contradicted"
     default: "false"
 outputs:
+  parity:
+    description: "bench mode with margin: within (the whole suite is shown within the margin) or not-shown; empty without margin"
+    value: ${{ steps.bench.outputs.parity }}
   slower:
     description: "bench mode: number of benchmarks that got slower"
     value: ${{ steps.bench.outputs.slower }}
@@ -102,6 +114,9 @@ runs:
         RUNS: ${{ inputs.runs }}
         MAX_MINUTES: ${{ inputs.max-minutes }}
         AA: ${{ inputs.aa }}
+        MARGIN: ${{ inputs.margin }}
+        FAIL_PARITY: ${{ inputs.fail-unless-parity }}
+        BUDGET: ${{ inputs.budget-minutes }}
         MIN_EFFECT: ${{ inputs.min-effect }}
         FAIL: ${{ inputs.fail-on-regression == 'true' || inputs.fail-on-alert == 'true' }}
       run: |
@@ -120,6 +135,9 @@ runs:
         [ -n "$RUNS" ] && args+=(--runs "$RUNS")
         [ -n "$MAX_MINUTES" ] && args+=(--max-minutes "$MAX_MINUTES")
         [ "$AA" = "true" ] && args+=(--aa)
+        [ -n "$MARGIN" ] && args+=(--margin "$MARGIN")
+        [ "$FAIL_PARITY" = "true" ] && args+=(--fail-unless-parity)
+        [ -n "$BUDGET" ] && args+=(--budget-minutes "$BUDGET")
         [ "$FAIL" = "true" ] && args+=(--fail-on-regression)
         set +e
         benchsane "${args[@]}"; rc=$?
@@ -127,9 +145,10 @@ runs:
         if [ ! -s "$work/run/bench.json" ]; then exit "$rc"; fi
         python3 - "$work/run/bench.json" <<'PY'
         import json, os, sys
-        c = json.load(open(sys.argv[1]))["counts"]
+        r = json.load(open(sys.argv[1]))
+        c, par = r["counts"], r.get("parity")
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-            f.write(f"slower={c['slower']}\nfaster={c['faster']}\n")
+            f.write(f"slower={c['slower']}\nfaster={c['faster']}\nparity={par['verdict'] if par else ''}\n")
         PY
         cat "$work/run/summary.md" >> "$GITHUB_STEP_SUMMARY"
         exit "$rc"

@@ -38,6 +38,7 @@ from .doctor import machine_state, state_changes
 from .stats import bimodal_split, drift, sign_ci
 
 SCHEMA_BENCH = "benchsane.bench/v1"
+BUDGET_MAX_BLOCKS = 200  # cap for --budget-minutes without --runs: past this, the noise floor, not n, limits what is caught
 
 
 def sign_p(logs: Sequence[float]) -> float:
@@ -78,8 +79,49 @@ def default_blocks(benchmarks: int, alpha: float = 0.05) -> int:
     return n + n % 2
 
 
-def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: float = 0.01) -> list[dict[str, Any]]:
-    """rows: {name: {"unit", "bigger_is_better", "base": [...], "head": [...]}} with paired lists. Returns per-benchmark results."""
+def parity(logs: Sequence[float], margin: float, alpha: float = 0.05) -> dict[str, Any]:
+    """Is the change within +-margin? Read off the same exact sign interval as the change verdict (level 1 - alpha) on
+    the paired log-ratios (positive = worse).
+
+    "within": the whole interval lies inside [1/(1+margin), 1+margin]. That is two one-sided sign tests (TOST), each
+    at alpha/2, so a true change of `margin` or more is called within at most alpha/2 of the time. The textbook TOST
+    uses the 1 - 2*alpha interval; on held-out runner data at 30 runs that came out at 5.1-5.7% at the boundary
+    (scripts/parity_rates.py), within sampling error of its 4.9% exact size but not clearly under 5%, so this uses the
+    more conservative interval, which also keeps one interval and one rule per benchmark.
+    "beyond": the whole interval lies past one edge, so the change exceeds `margin` (one-sided, at alpha/2).
+    Anything else is "inconclusive": more runs would narrow it.
+    """
+    lo, hi, achieved = sign_ci(logs, 1 - alpha)
+    edge = math.log1p(margin)
+    if lo == -math.inf:  # too few pairs for this level: report the range, but it can't carry a verdict at alpha
+        lo, hi, achieved = min(logs), max(logs), 1 - 2 / 2 ** len(logs)
+        verdict = "inconclusive"
+    else:
+        verdict = "within" if -edge < lo and hi < edge else "beyond" if lo >= edge or hi <= -edge else "inconclusive"
+    return {"margin": margin, "verdict": verdict, "ci": [math.exp(lo), math.exp(hi)], "ci_level": achieved}
+
+
+def suite_parity(results: Sequence[dict[str, Any]], margin: float | None) -> dict[str, Any] | None:
+    """Suite-level parity, an intersection-union test: "within" only when every benchmark is within the margin,
+    otherwise "not-shown".
+
+    Each benchmark's TOST runs at alpha/2 per side, and the suite claim is the intersection of them all, so the error
+    rate for "the whole suite is within +-margin" stays at or under alpha/2 with no multiplicity correction (Berger 1982).
+    """
+    if margin is None or not results:
+        return None
+    verdicts = [r["parity"]["verdict"] for r in results]
+    # Only "within" is a suite-wide claim. "beyond" per benchmark is uncorrected across the suite, so the suite
+    # verdict otherwise just says the claim wasn't shown.
+    verdict = "within" if all(v == "within" for v in verdicts) else "not-shown"
+    return {"margin": margin, "verdict": verdict, "within": verdicts.count("within"), "beyond": verdicts.count("beyond"),
+            "inconclusive": verdicts.count("inconclusive"), "test": "intersection_union_tost"}
+
+
+def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: float = 0.01,
+            margin: float | None = None) -> list[dict[str, Any]]:
+    """rows: {name: {"unit", "bigger_is_better", "base": [...], "head": [...]}} with paired lists. Returns per-benchmark results.
+    With `margin`, each result also carries a `parity` verdict (see `parity`); the change verdicts are unaffected."""
     names = [n for n, r in rows.items() if len(r["base"]) == len(r["head"]) >= 2 and all(v > 0 for v in r["base"] + r["head"])]
     out = []
     for n in names:
@@ -93,6 +135,8 @@ def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: fl
                     "base_median": st.median(r["base"]), "head_median": st.median(r["head"]),
                     "ratio": math.exp(st.median(logs)), "ci": [math.exp(lo), math.exp(hi)], "ci_level": achieved,
                     "p": sign_p(logs)})
+        if margin is not None:
+            out[-1]["parity"] = parity(logs, margin, alpha)
     for row, p_adj in zip(out, holm([r["p"] for r in out])):
         row["p_holm"] = p_adj
         if p_adj >= alpha:
@@ -146,9 +190,14 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
               alpha: float = 0.05, min_effect: float = 0.01, repo: str = ".",
               progress: Callable[[int, int], None] | None = None, cpus: set[int] | None = None,
               timeout: float | None = 3600, _pinned: list[int] | None = None,
-              log: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+              log: list[dict[str, Any]] | None = None, margin: float | None = None,
+              budget_minutes: float | None = None) -> dict[str, Any]:
     """Run the suite on base and head in counterbalanced interleaved blocks and judge each benchmark.
-    `log`, if given, receives one entry per suite run (see _run_suite), for `runrecord.write`."""
+    `log`, if given, receives one entry per suite run (see _run_suite), for `runrecord.write`.
+    `margin` adds a parity verdict per benchmark and for the suite (see `parity`).
+    `budget_minutes` spends a time budget instead of a fixed count: complete pairs of blocks keep starting while the
+    next pair is expected to finish inside the budget (from the slowest pair so far), up to `runs` if given, else
+    BUDGET_MAX_BLOCKS. More blocks buy power; short per-run benchmark settings buy more blocks (docs/COST.md)."""
     if cpus:
         if sys.platform != "linux":  # sched_setaffinity is Linux-only; also how mypy narrows it on macOS
             raise RuntimeError("--cpus is only supported on Linux")
@@ -156,7 +205,8 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         os.sched_setaffinity(0, cpus)  # the suite's processes inherit it
         try:
             return run_bench(tool, cmd, output, base, head, runs, setup, warmup, max_minutes, aa, seed, alpha, min_effect,
-                             repo, progress, timeout=timeout, _pinned=sorted(cpus), log=log)
+                             repo, progress, timeout=timeout, _pinned=sorted(cpus), log=log, margin=margin,
+                             budget_minutes=budget_minutes)
         finally:
             os.sched_setaffinity(0, saved)
     seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
@@ -167,15 +217,23 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     started = time.time()
     rows: dict[str, dict[str, Any]] = {}
     order_log: list[list[str]] = []
-    target = runs
+    if budget_minutes is not None and budget_minutes <= 0:
+        raise ValueError("budget_minutes must be positive")
+    target = runs if budget_minutes is None else (runs or BUDGET_MAX_BLOCKS)
+    slowest_pair = 0.0
     with worktrees(refs, setup, repo) as (_root, shas, dirs):
         for w in range(warmup):
             for arm in ("base", "head"):
                 _run_suite(cmd, dirs[arm], output, tool, timeout, log, {"phase": "warmup", "block": w, "side": arm})
+        measure_start = time.time()
+        pair_start = measure_start
         done = 0
         while target is None or done < target:
             if (max_minutes and done % 2 == 0 and done >= max(6, min_blocks(len(rows), alpha))
                     and time.time() - started > max_minutes * 60):  # stop only between complete pairs
+                break
+            if (budget_minutes and done % 2 == 0 and done >= 2
+                    and time.time() + slowest_pair - started > budget_minutes * 60):  # the next pair would overrun
                 break
             if done % 2 == 0:  # a fresh pair: pick its first block's order at random
                 order = ["base", "head"]
@@ -195,12 +253,19 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
                     r["head"].append(got["head"][name]["value"])
             done += 1
             order_log.append(order)
+            if done % 2 == 0:
+                slowest_pair = max(slowest_pair, time.time() - pair_start)
+                pair_start = time.time()
             if progress:
                 progress(done, target)
     state_after = machine_state()
     rows = {n: r for n, r in rows.items() if len(r["base"]) == done}
-    results = analyse(rows, alpha, min_effect)
+    results = analyse(rows, alpha, min_effect, margin)
     notes = state_changes(state_before, state_after)
+    if budget_minutes and results and done < default_blocks(len(results), alpha):
+        notes.append(f"The {budget_minutes:g}-minute budget fit {done} runs, fewer than the default "
+                     f"{default_blocks(len(results), alpha)} for {len(results)} benchmarks, so only large changes can be "
+                     "flagged. Shorten each suite run (docs/COST.md) or raise the budget.")
     order_fx = order_effects(rows, order_log, min_effect)
     for name, fx in sorted(order_fx.items()):
         if fx["flagged"]:
@@ -243,12 +308,15 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         "refs": shas, "mode": "aa" if aa else "ab",
         "design": {"blocks": done, "warmup_rounds": warmup, "seed": seed, "alpha": alpha, "min_effect": min_effect,
                    "ci_method": "sign_test_exact", "correction": "holm", "max_minutes": max_minutes,
-                   "min_blocks": floor, "order": "counterbalanced_pairs", "cpus": _pinned},
+                   "min_blocks": floor, "order": "counterbalanced_pairs", "cpus": _pinned, "margin": margin,
+                   "budget_minutes": budget_minutes,
+                   "measure_seconds": round(time.time() - measure_start, 3) if done else 0.0},
         "machine": {"before": state_before, "after": state_after}, "order_effects": order_fx,
         "env": env,
         "host": {"os": (env.get("os") or {}).get("system"), "cpu": (env.get("cpu") or {}).get("model"), "grade": env.get("grade")},
         "elapsed_seconds": round(time.time() - started, 3),
         "counts": counts, "notes": notes, "benchmarks": results, "detectable": sizing, "order": order_log,
+        "parity": suite_parity(results, margin),
         "raw": {n: {"base": r["base"], "head": r["head"]} for n, r in rows.items()},
     }
 
@@ -340,7 +408,7 @@ def rescore(r: dict[str, Any]) -> list[dict[str, Any]]:
     meta = {b["name"]: b for b in r["benchmarks"]}
     rows = {n: {"unit": meta[n]["unit"], "bigger_is_better": meta[n]["bigger_is_better"], "base": v["base"], "head": v["head"]}
             for n, v in r["raw"].items() if n in meta}
-    return analyse(rows, r["design"]["alpha"], r["design"]["min_effect"])
+    return analyse(rows, r["design"]["alpha"], r["design"]["min_effect"], r["design"].get("margin"))
 
 
 _TIME_UNITS = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "µs": 1e-6, "ns": 1e-9}
@@ -382,6 +450,21 @@ def render(r: dict[str, Any]) -> str:
             lines.append(f"| `{n}` | {'not detectable' if v is None else f'{v * 100:.1f}%'} |")
         lines += ["", f"Estimated by resampling the {z['noise_pairs']} A/A pairs per benchmark; with few pairs this is rough, "
                   "so treat it as a guide and re-measure with more runs."]
+    par = r.get("parity")
+    if par:
+        m = par["margin"] * 100
+        lines += ["", (f"**Parity within ±{m:g}%:** shown for the whole suite: every benchmark's {round((1 - d['alpha']) * 100)}% "
+                       f"interval lies inside ±{m:g}%." if par["verdict"] == "within" else
+                       f"**Parity within ±{m:g}%:** not shown. {par['within']} of {len(r['benchmarks'])} benchmarks are within, "
+                       f"{par['beyond']} are past the margin, {par['inconclusive']} need more runs to tell."),
+                  "", "| Benchmark | Parity interval | Within ±" + f"{m:g}%? |", "|---|---:|---|"]
+        for b in sorted(r["benchmarks"], key=lambda x: (["beyond", "inconclusive", "within"].index(x["parity"]["verdict"]), x["name"])):
+            sign = -1 if b["bigger_is_better"] else 1
+            lo, hi = sorted(((b["parity"]["ci"][0] ** sign) - 1, (b["parity"]["ci"][1] ** sign) - 1))
+            lines.append(f"| `{b['name']}` | {lo * 100:+.1f}% to {hi * 100:+.1f}% | {b['parity']['verdict']} |")
+        lines += ["", (f"A benchmark is within when its {round((1 - d['alpha']) * 100)}% interval lies inside the margin (two "
+                       f"one-sided sign tests at {d['alpha'] * 50:g}% each). The suite is within only if every benchmark is, so "
+                       f"the suite claim is wrong at most {d['alpha'] * 50:g}% of the time, whatever the suite size.")]
     for note in r.get("notes", []):
         lines += ["", f"> **Note:** {note}"]
     method = (f"Exact sign-test intervals ({round((1 - d['alpha']) * 100)}%), Holm-corrected across {len(r['benchmarks'])} benchmarks; "
