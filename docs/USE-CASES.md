@@ -50,7 +50,7 @@ covered** means use something else, named in the row. Machine-level details are 
 
 | Environment | Main risks | Status |
 |---|---|---|
-| GitHub hosted runners | 2.34x speed spread, neighbours | Covered: the calibrated case |
+| GitHub hosted runners | 1.8x–2.3x speed spread, neighbours | Covered: the calibrated case |
 | GitLab, Jenkins, Forgejo, Gitea | Same | Covered: component, Jenkinsfile, workflow ([CI.md](CI.md)) |
 | Self-hosted bare metal | Other jobs, turbo, C-states | Covered: checks plus pairing |
 | Kubernetes runners | CPU quota throttling, neighbours | Covered: quota throttling and pause time flagged |

@@ -192,6 +192,10 @@ Scored at 04:15 UTC, as pre-registered and amended. The full scorecard and raw o
 - **Secondary methods fail bar 1 on ubuntu-latest** (Wilcoxon 5.4%, t 5.5%, Mann-Whitney 5.1%, bootstrap 6.5%; each upper bound is above 5%). The sign test stays the default on held-out evidence, not only on priors.
 - **Correction before scoring:** blind_score.py's Clopper-Pearson continued fraction had swapped odd and even terms, which made intervals about 0.04 points too narrow at n = 1000. It is replaced by exact binomial tails, with a test against scipy values. The calls are unchanged. The bug was found because its intervals disagreed with method_comparison.py's scipy ones on the same counts.
 
+## 2026-12-13 (launch numbers move to the held-out run)
+
+As the pre-registration required after bar 2 missed, the README, llms.txt and COMPARISON now quote the held-out run with intervals, and the exploratory values are labelled as such. The red-team thread suggested showing both runs side by side instead of only replacing them: the threshold rows moved a lot (110%: 32.6% to 20.5%) while the job-to-job speed spread fell from 2.34x to 1.81x. That movement is the argument for pairing, so hiding it would be the wrong call. numbers.json now registers both runs (keys prefixed `exploratory_` and `holdout_`), each run says where its script outputs are recorded, and reproduce.sh checks each run and that every recorded output is verbatim. That stricter check found the METHODOLOGY table's rows in a different order from the script's output (a merge had reordered them). The rows now follow the script.
+
 ## 2026-12-13 (agent/parity-verdict: parity and time budget, and what the held-out data says about power)
 
 Re-scored held-out run 49049675601 (digest 77ea7fe7…e015a) to find where benchsane's value is limited. Exploratory, on data already used for the held-out check; nothing here changes a published number or the default method.

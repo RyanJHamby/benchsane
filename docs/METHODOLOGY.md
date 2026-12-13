@@ -109,9 +109,9 @@ the exact sign interval by `scripts/methodology_table.py` (its output, verbatim)
 
 | Runner | A/A false alarms at 99% | Planted 5% slowdown detected at 95% | Smallest change detected 80% of the time (95%) |
 |---|---|---|---|
-| ubuntu-latest | 1/1000 (0.1%) | 85.6% (effective 4.5%) | 4.3% |
-| ubuntu-24.04-arm | 5/1000 (0.5%) | 90.1% (effective 4.6%) | 4.1% |
 | macos-latest | 6/900 (0.7%) | 39.9% (effective 3.9%) | 7.4% |
+| ubuntu-24.04-arm | 5/1000 (0.5%) | 90.1% (effective 4.6%) | 4.1% |
+| ubuntu-latest | 1/1000 (0.1%) | 85.6% (effective 4.5%) | 4.3% |
 
 The planted 5% slows the loop; process start-up isn't slowed, so the change in wall time is a little smaller (about 4.5%). The gates were a false-alarm rate at 99% of ≤ 1% and at least 80% power at a 5% planted effect. Both Linux
 runner types pass. macOS fails the power gate, so `check` withholds accusing verdicts there unless the
@@ -175,9 +175,12 @@ Two-sided alpha 0.05; brackets are 95% Clopper-Pearson intervals.
 What this shows, plainly:
 
 - **On this workload, every test kept false alarms near 5%.** The bootstrap ran a little over (5.8–6.7% at 30 runs;
-  on macOS the whole interval is above 5%). The others stayed within nominal. This data doesn't show the alternatives
-  breaking.
-- **The sign test pays for exactness in power.** At 10 runs on ubuntu-latest it caught 28.2% of 5% slowdowns, where
+  on macOS the whole interval is above 5%). The others stayed within nominal on this run.
+- **Held-out check (run 49049675601, pre-registered with these as secondary analyses):** on ubuntu-latest at 10 runs,
+  Wilcoxon (5.4%), t (5.5%), Mann-Whitney (5.1%) and the bootstrap (6.5%) all had a false-alarm upper bound above
+  5%; the sign test had 2.4% [1.5, 3.6]. They still caught more (54–63% of 5% slowdowns vs 37.8%). Full output:
+  [holdout-49049675601.md](calibration/holdout-49049675601.md). This is why the default stays the sign test.
+- **The sign test pays for exactness in power.** At 10 runs on ubuntu-latest in this run it caught 28.2% of 5% slowdowns, where
   the others caught 45–53%, and 75.5% of 10% slowdowns against 89–94%. Part of the gap is discreteness: with 10
   pairs, the exact sign test rejects only when 9 or 10 pairs agree, which happens by chance 2.15% of the time, so its
   real false-alarm rate sits well under 5%. At 30 runs the gap narrows to a few points.

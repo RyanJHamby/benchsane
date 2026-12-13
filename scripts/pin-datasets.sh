@@ -6,10 +6,12 @@
 #   bash scripts/pin-datasets.sh --apply    # also attach them to a GitHub release named calibration-data
 #
 # For each run it downloads every artifact, checks the dataset digest that docs/calibration records (same
-# method as scripts/reproduce.sh: sha256 of sorted "relpath\0sha256" lines), and writes a byte-reproducible
-# calibration-RUN.tar.gz (sorted entries, zeroed times and owners) plus SHA256SUMS. Rebuilding gives the same
-# bytes, so anyone can check the release asset against the run. The release is not marked latest, so it never
-# shadows a version release. Needs: gh (signed in), python3, unzip.
+# method as scripts/reproduce.sh: sha256 of sorted "relpath\0sha256" lines), and writes calibration-RUN.tar.gz
+# (sorted entries, zeroed times and owners) plus SHA256SUMS. The tar inside is byte-reproducible on any platform,
+# and its sha256 is registered in docs/numbers.json (pinned.tar_sha256). The gzip layer is not: zlib builds differ
+# (macOS and Linux give different .gz bytes for the same tar), so check a release asset with
+# `gunzip -c FILE | shasum -a 256`, not the .gz hash. The release is not marked latest, so it never shadows a
+# version release. Needs: gh (signed in), python3, unzip.
 set -euo pipefail
 
 REPO="RyanJHamby/benchsane"
@@ -58,7 +60,7 @@ with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
         tar.addfile(info, io.BytesIO(blob))
 with open(dest, "wb") as fh, gzip.GzipFile(filename="", mode="wb", fileobj=fh, mtime=0) as gz:
     gz.write(buf.getvalue())
-print(f"  wrote {dest} ({len(everything)} files)")
+print(f"  wrote {dest} ({len(everything)} files), tar sha256 {hashlib.sha256(buf.getvalue()).hexdigest()}")
 PY
 done
 
@@ -76,7 +78,7 @@ fi
 notes="Raw data behind the calibration numbers in docs/calibration, pinned so they outlive the 90-day Actions artifact retention.
 - calibration-48699042389.tar.gz: exploratory run (the rates first published).
 - calibration-49049675601.tar.gz: pre-registered held-out run (docs/calibration/holdout-49049675601.md).
-Each archive is byte-reproducible from its run with scripts/pin-datasets.sh, and the dataset digests are checked against docs/calibration before upload."
+The tar inside each archive is byte-reproducible from its run with scripts/pin-datasets.sh (check it with gunzip -c FILE | shasum -a 256 against pinned.tar_sha256 in docs/numbers.json), and the dataset digests were checked before upload."
 if gh api "repos/$REPO/releases/tags/$TAG" >/dev/null 2>&1; then
   gh release upload "$TAG" "$OUT"/calibration-*.tar.gz "$OUT/SHA256SUMS" --repo "$REPO"
 else

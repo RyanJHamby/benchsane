@@ -68,10 +68,9 @@ PY
 import json
 from pathlib import Path
 reg = json.loads(Path("docs/numbers.json").read_text())
-docs = {"scripts/threshold_vs_paired.py": "docs/calibration/threshold-vs-paired.md", "scripts/methodology_table.py": "docs/METHODOLOGY.md"}
 bad = []
 for k, n in reg["numbers"].items():
-    text, pos = Path(docs[n["script"]]).read_text(), 0
+    text, pos = Path(reg["datasets"][n["dataset"]]["recorded"][n["script"]]).read_text(), 0
     for part in n["match"]:
         pos = text.find(part, pos)
         if pos < 0:
