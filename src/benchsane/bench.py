@@ -24,6 +24,7 @@ import os
 import random
 import statistics as st
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -118,8 +119,8 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
               progress: Callable[[int, int], None] | None = None, cpus: set[int] | None = None,
               _pinned: list[int] | None = None) -> dict[str, Any]:
     if cpus:
-        if not hasattr(os, "sched_setaffinity"):
-            raise RuntimeError("--cpus isn't supported on this platform")
+        if sys.platform != "linux":  # sched_setaffinity is Linux-only; also how mypy narrows it on macOS
+            raise RuntimeError("--cpus is only supported on Linux")
         saved = os.sched_getaffinity(0)
         os.sched_setaffinity(0, cpus)  # the suite's processes inherit it
         try:
