@@ -42,16 +42,22 @@ jobs:
           python -m pip install --quiet build==1.* twine==6.*
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m build
           python -m twine check --strict dist/*
-      - name: Test the built wheel in a clean venv, offline
+      - name: Readiness gate (must pass before anything is published)
+        env:
+          READINESS_REPORT: readiness/readiness-prerelease.json
         run: |
-          python -m venv /tmp/clean
-          /tmp/clean/bin/pip install --quiet dist/*.whl
-          /tmp/clean/bin/benchsane --version
-          /tmp/clean/bin/benchsane schema bench > /dev/null
+          mkdir -p readiness
+          bash scripts/readiness.sh dist/*.whl
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: readiness
+          path: readiness/
           if-no-files-found: error
 
   attest:
@@ -125,3 +131,29 @@ jobs:
           pre=()
           case "$GITHUB_REF_NAME" in *a[0-9]*|*b[0-9]*|*rc[0-9]*) pre=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" --title "benchsane ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag "${pre[@]}"
+
+  published:
+    # After PyPI and the GitHub release: every install path users will copy must resolve. A failure here can't
+    # unpublish anything; it opens the run in red so the hotfix checklist in RELEASING.md starts at once.
+    needs: github-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install paths resolve
+        env:
+          READINESS_REPORT: readiness-published.json
+        run: |
+          sleep 60   # PyPI's CDN can lag the upload by a few seconds to a minute
+          bash scripts/readiness.sh --published "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: readiness-published
+          path: readiness-published.json
