@@ -1,0 +1,14 @@
+name: Feature or integration request
+description: A benchmark format, CI system, platform or check you need
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you're trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: An example output file or workflow, if it's a new format or CI system

@@ -34,6 +34,13 @@ For the same raw data, seed and design, benchsane produces the same verdicts, an
 `bench.rescore` and `evidence verify --samples` check this from a saved record. Timings themselves vary from
 run to run, but that's the variation the method measures, not nondeterminism in benchsane.
 
+## Deprecation
+
+- A CLI flag, Action input or MCP tool argument is deprecated before it's removed. It keeps working and prints a warning naming the replacement for at least one minor release (pre-1.0) or one major release (from 1.0).
+- Deprecations are listed under "Deprecated" in CHANGELOG.md, and removals under "Removed", with the version that removes them.
+- Exit codes never change meaning. A new failure mode gets a new code.
+- The Action's floating tags (`v0`, `v0.3`) only ever move forward within their line. A bad release is fixed by re-pointing them to the previous release (docs/maintainers/RELEASING.md), then shipping a patch.
+
 ## Supported environments
 
 - Python 3.10–3.14, Linux (x86-64 and arm64) and macOS. Accusing verdicts on macOS need a passing local calibration (METHODOLOGY.md §6).

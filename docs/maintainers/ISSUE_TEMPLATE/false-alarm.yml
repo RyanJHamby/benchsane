@@ -1,0 +1,28 @@
+name: Suspected false alarm or missed regression
+description: A verdict you believe is wrong. These are the most valuable reports.
+labels: [verdict]
+body:
+  - type: markdown
+    attributes:
+      value: Attach `bench.json` if you can. It holds every raw value, the seed and the design, so the verdict can be recomputed exactly.
+  - type: textarea
+    id: verdict
+    attributes:
+      label: The verdict, and why you think it's wrong
+    validations:
+      required: true
+  - type: textarea
+    id: json
+    attributes:
+      label: bench.json (attach or paste)
+      render: json
+  - type: input
+    id: runner
+    attributes:
+      label: Runner (hosted ubuntu-latest, self-hosted bare metal, k8s, laptop...)
+    validations:
+      required: true
+  - type: textarea
+    id: aa
+    attributes:
+      label: "Did an A/A run (aa: true, or benchsane calibrate) on the same runner look clean?"

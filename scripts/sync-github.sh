@@ -14,6 +14,14 @@ BRANCH="maint/sync-github"
 PAIRS=(
   "docs/maintainers/release.workflow.yml:.github/workflows/release.yml"
   "docs/maintainers/selfbench.workflow.yml:.github/workflows/selfbench.yml"
+  "docs/maintainers/scorecard.workflow.yml:.github/workflows/scorecard.yml"
+  "docs/maintainers/zizmor.workflow.yml:.github/workflows/zizmor.yml"
+  "docs/calibration/calibrate.workflow.yml:.github/workflows/calibrate.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/bug-report.yml:.github/ISSUE_TEMPLATE/bug-report.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/false-alarm.yml:.github/ISSUE_TEMPLATE/false-alarm.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/feature.yml:.github/ISSUE_TEMPLATE/feature.yml"
+  "docs/maintainers/ISSUE_TEMPLATE/config.yml:.github/ISSUE_TEMPLATE/config.yml"
+  "docs/maintainers/pull_request_template.md:.github/pull_request_template.md"
 )
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -39,7 +47,7 @@ for pair in "${PAIRS[@]}"; do
   if cmp -s "$src" "$dst" 2>/dev/null; then
     echo "up to date: $dst"
   else
-    cp "$src" "$dst"; git add "$dst"; changed+=("$dst"); echo "updated:    $dst"
+    mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; git add "$dst"; changed+=("$dst"); echo "updated:    $dst"
   fi
 done
 
@@ -54,9 +62,32 @@ git commit -q -m "Sync .github from docs/maintainers (${changed[*]})"
 git push -q -u origin "$BRANCH" --force-with-lease
 pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
 if [ -z "$pr" ]; then
+  body="$(mktemp)"
+  {
+    echo "## Summary"
+    echo "Applies reviewed workflow and template changes to \`.github/\`, copied byte for byte by \`scripts/sync-github.sh\`."
+    echo; echo "## Motivation"
+    echo "Agents can't edit \`.github/\`, so these files are reviewed in their own PRs under \`docs/\` first. This PR adds nothing beyond those reviewed copies."
+    echo; echo "## What changed"
+    for pair in "${PAIRS[@]}"; do
+      dst="${pair#*:}"
+      for c in "${changed[@]}"; do
+        if [ "$c" = "$dst" ]; then
+          echo "- \`$dst\` ← \`${pair%%:*}\` (last changed in $(git log -1 --format='%h %s' -- "${pair%%:*}"))"
+        fi
+      done
+    done
+    echo; echo "## Test evidence"
+    echo "- Each destination is a byte copy of its source (\`cp\`); files already identical (\`cmp\`) are left out."
+    echo "- The source files' own PRs carry their tests."
+    echo; echo "## Risk"
+    echo "Tier 3 (CI and release configuration), limited to what the source PRs reviewed. Workflows take effect on their next trigger."
+    echo; echo "## Follow-ups"
+    echo "None."
+  } > "$body"
   gh pr create --repo "$REPO" --base main --head "$BRANCH" \
     --title "Sync .github from docs/maintainers" \
-    --body "Copies the reviewed files in docs/maintainers/ into .github/ (scripts/sync-github.sh): ${changed[*]}" >/dev/null
+    --body-file "$body" >/dev/null
   pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
 fi
 gh pr merge "$pr" --repo "$REPO" --merge --admin --delete-branch

@@ -24,7 +24,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `tests/test_crosscheck_reference.py`: the sign-test p-values, sign-test intervals, Holm adjustment and minimum block count are checked against SciPy's exact binomial test and quantiles, Holm's 1979 sequential procedure, and a coverage simulation. SciPy joins the `dev` extra.
 - README: badges, a one-minute try-it section and a Limits section. `CODE_OF_CONDUCT.md`.
 - benchsane benchmarks itself on every PR (`benchmarks/selfbench.py`, workflow in `docs/maintainers/selfbench.workflow.yml`), as a live example of the Action.
-- A test that every pinned version (server.json, plugin, docs, CI templates) matches the package version.
+- A test that every pinned version (server.json, plugin, docs, CITATION.cff, CI templates) matches the package version.
+- Supply chain: OpenSSF Scorecard and zizmor workflows, SHA-pinned actions in the calibration workflow, issue templates (bug, false alarm, feature), a fuller PR template, `CITATION.cff`, a deprecation policy in STABILITY.md and an Action SHA-pin recipe in USING-AT-WORK.md.
+- Maintainer scripts: `scripts/release.sh` accepts release candidates (`0.4.0rc1`, published as GitHub pre-releases, floating tags untouched), refuses to tag a commit whose CI isn't green, moves the `v0` and `v0.3` tags only after a successful publish, and rolls them back with `--point`. `scripts/repo-settings.sh` turns on Discussions, private vulnerability reporting, secret scanning, CodeQL and labels. `scripts/metrics.sh` records adoption numbers. Process in `docs/maintainers/RELEASING.md`.
 
 ### Fixed
 - `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
