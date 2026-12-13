@@ -147,7 +147,12 @@ def parse(tool: str, text: str) -> list[Bench]:
     """Benchmarks in `text` as written by `tool`. Raises ValueError for an unknown tool or output with no benchmarks."""
     if tool not in _PARSERS:
         raise ValueError(f"unknown tool {tool!r}; one of {', '.join(TOOLS)}")
-    found = _PARSERS[tool](text)
+    try:
+        found = _PARSERS[tool](text)
+    except (KeyError, IndexError, TypeError, AttributeError) as e:
+        # Valid JSON (or text) in the wrong shape: say what was missing instead of a traceback.
+        raise ValueError(f"{tool} output isn't in the expected shape (missing or wrong field: {e}); "
+                         f"check that the benchmark command writes {tool}'s format") from None
     if not found:
         raise ValueError(f"no {tool} benchmark results found in the output")
     # A name printed more than once (go test -count=N, Google Benchmark repetitions) becomes its median.

@@ -64,17 +64,16 @@ def cmd_ab(args):
         return 2
     cpus = {int(x) for x in args.cpus.split(",")} if args.cpus else None
 
-    def progress(i, n):
-        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+    progress = _progress
 
     try:
         r, env = ab_mod.run_ab(args.a, None if args.aa else args.b, runs=args.runs, warmup=args.warmup, seed=args.seed, out=args.out,
                                shell=args.shell, env_pad=args.env_pad, cpus=cpus, min_effect=args.min_effect, redact=args.redact_commands, progress=progress,
-                               ci_method=args.ci_method)
+                               ci_method=args.ci_method, timeout=args.timeout or None)
     except RuntimeError as e:
         print(f"\nAborted: {e}", file=sys.stderr)
         return 1
-    print(file=sys.stderr)
+    _end_progress()
     if args.json:
         print(json.dumps({k: v for k, v in r.items() if k not in ("samples", "order")}, indent=1))
     else:
@@ -92,8 +91,7 @@ def _calibrate_suite(args):
         print("calibrate --tool also needs --run (the suite command) and --output (the file it writes).", file=sys.stderr)
         return 2
 
-    def progress(i, n):
-        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+    progress = _progress
 
     try:
         r = bench_mod.run_bench(args.tool, args.suite_run, args.output, args.base, runs=args.runs, setup=args.setup,
@@ -101,7 +99,7 @@ def _calibrate_suite(args):
     except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
         print(f"\nAborted: {e}", file=sys.stderr)
         return 1
-    print(file=sys.stderr)
+    _end_progress()
     md = bench_mod.render(r)
     if args.out:
         os.makedirs(args.out, exist_ok=True)
@@ -149,7 +147,13 @@ def cmd_calibrate(args):
         return 2
 
     def progress(i, n):
-        print(f"\rtrial {i}/{n}", end="", file=sys.stderr, flush=True)
+        _progress(i, n, "trial")
+
+    kinds = 1 + len(_floats(args.effects))
+    total = args.trials * kinds
+    est_min = total * args.runs * (2 + 2 * args.warmup / args.runs) * args.target_ms / 1000 / 60 * 1.3
+    print(f"{total} trials ({args.trials} per kind x {kinds} kinds), {args.runs} blocks each: roughly "
+          f"{est_min:.0f} minutes at --target-ms {args.target_ms:g}. Use --trials 10 for a quick look.", file=sys.stderr)
 
     try:
         r, env = calibrate_mod.calibrate(trials=args.trials, runs=args.runs, warmup=args.warmup, effects=_floats(args.effects),
@@ -159,7 +163,7 @@ def cmd_calibrate(args):
     except RuntimeError as e:
         print(f"\nAborted: {e}", file=sys.stderr)
         return 1
-    print(file=sys.stderr)
+    _end_progress()
     print(json.dumps({k: v for k, v in r.items() if k != "trials"}, indent=1) if args.json else calibrate_mod.render_report(r, env))
     return 0
 
@@ -242,6 +246,19 @@ def cmd_evidence(args):
     return 0 if all(r["ok"] for r in reports) else 1
 
 
+def _progress(i, n, label="block"):
+    """Overwrite one line on a terminal; in CI logs (not a TTY) print about ten lines instead of one run-on line."""
+    if sys.stderr.isatty():
+        print(f"\r{label} {i}/{n}", end="", file=sys.stderr, flush=True)
+    elif i == n or i == 1 or i % max(1, n // 10) == 0:
+        print(f"{label} {i}/{n}", file=sys.stderr, flush=True)
+
+
+def _end_progress():
+    if sys.stderr.isatty():
+        print(file=sys.stderr)
+
+
 def cmd_check(args):
     try:
         if args.claim:
@@ -261,17 +278,17 @@ def cmd_check(args):
         print(f"Error: {e}", file=sys.stderr)
         return 2
 
-    def progress(i, n):
-        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+    progress = _progress
 
     try:
         c = check_mod.run_check(args.cmd, args.base, args.head, claim, runs=args.runs, warmup=args.warmup, setup=args.setup,
-                                seed=args.seed, calibration=calibration, out=args.out, progress=progress)
+                                seed=args.seed, calibration=calibration, out=args.out, progress=progress,
+                                timeout=args.timeout or None)
     except (RuntimeError, subprocess.CalledProcessError) as e:
         detail = getattr(e, "stderr", None) or ""
         print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
         return 1
-    print(file=sys.stderr)
+    _end_progress()
     print(json.dumps(c, indent=1) if args.json else check_mod.render(c))
     return 4 if args.fail and c["verdict"] in check_mod.ACCUSING else 0
 
@@ -282,19 +299,18 @@ def _parse_cpus(spec):
 
 
 def cmd_bench(args):
-    def progress(i, n):
-        print(f"\rblock {i}/{n}", end="", file=sys.stderr, flush=True)
+    progress = _progress
 
     try:
         r = bench_mod.run_bench(args.tool, args.run, args.output, args.base, args.head, runs=args.runs, setup=args.setup,
                                 warmup=args.warmup, max_minutes=args.max_minutes, aa=args.aa, seed=args.seed,
                                 alpha=args.alpha, min_effect=args.min_effect, progress=progress,
-                                cpus=_parse_cpus(args.cpus) if args.cpus else None)
+                                cpus=_parse_cpus(args.cpus) if args.cpus else None, timeout=args.timeout or None)
     except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
         detail = getattr(e, "stderr", None) or ""
         print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
         return 1
-    print(file=sys.stderr)
+    _end_progress()
     md = bench_mod.render(r)
     if args.out:
         os.makedirs(args.out, exist_ok=True)
@@ -429,9 +445,10 @@ def parser():
     a.add_argument("-a", required=True, help="baseline command")
     a.add_argument("-b", help="candidate command")
     a.add_argument("--aa", action="store_true", help="compare -a against itself to measure the noise floor")
-    a.add_argument("--runs", type=int, default=30)
-    a.add_argument("--warmup", type=int, default=2)
-    a.add_argument("--seed", type=int)
+    a.add_argument("--runs", type=int, default=30, help="randomized blocks; each runs both commands once (default 30)")
+    a.add_argument("--warmup", type=int, default=2, help="untimed rounds of both commands before measuring, to warm caches, JITs and disks")
+    a.add_argument("--seed", type=int, help="random seed for the run order; recorded in the output, so a run can be repeated exactly")
+    a.add_argument("--timeout", type=float, default=0, help="stop any single run after this many seconds and abort (default: no limit)")
     a.add_argument("--out", help="directory for samples.json, env.json and report.md")
     a.add_argument("--shell", action="store_true", help="run through a shell, adding its overhead")
     a.add_argument("--env-pad", action="store_true", help="vary environment size per block to sample layout bias")
@@ -447,7 +464,7 @@ def parser():
     cal.add_argument("--out", help="directory for calibration.json, env.json and report.md")
     cal.add_argument("--trials", type=int, default=50, help="trials per kind (A/A and each planted effect)")
     cal.add_argument("--runs", type=int, help="randomized blocks per trial (default 30; with --tool, runs of the suite, default by suite size)")
-    cal.add_argument("--warmup", type=int, default=2)
+    cal.add_argument("--warmup", type=int, default=2, help="untimed rounds of both commands before measuring, to warm caches, JITs and disks")
     cal.add_argument("--effects", default="0.01,0.02,0.05,0.1", help="planted slowdowns as fractions")
     cal.add_argument("--target-ms", type=float, default=100, help="approximate workload duration")
     cal.add_argument("--levels", default="0.95,0.99", help="confidence levels to score")
@@ -455,7 +472,7 @@ def parser():
     cal.add_argument("--resamples", type=int, help="bootstrap resamples (default 2000, or the saved value with --rescore)")
     cal.add_argument("--ci-method", choices=["bootstrap", "sign"],
                      help="interval for the median paired ratio (default bootstrap, or the saved method with --rescore)")
-    cal.add_argument("--seed", type=int)
+    cal.add_argument("--seed", type=int, help="random seed for the run order; recorded in the output, so a run can be repeated exactly")
     cal.add_argument("--tool", choices=suites.TOOLS, help="calibrate your own suite instead: its output format (github-action-benchmark names)")
     cal.add_argument("--run", dest="suite_run", metavar="CMD", help="with --tool: the command that runs the suite and writes --output")
     cal.add_argument("--output", help="with --tool: the file the suite writes, relative to the repo root")
@@ -473,9 +490,10 @@ def parser():
     g.add_argument("--claim", help='explicit claim, e.g. "2x faster" or "15%% faster"')
     g.add_argument("--claim-from", metavar="FILE", help="read the claim from a PR body or commit message")
     ck.add_argument("--setup", help="shell command run once in each worktree before measuring (e.g. a build)")
-    ck.add_argument("--runs", type=int, default=30)
-    ck.add_argument("--warmup", type=int, default=2)
-    ck.add_argument("--seed", type=int)
+    ck.add_argument("--runs", type=int, default=30, help="randomized blocks; each runs the command once in each ref (default 30)")
+    ck.add_argument("--warmup", type=int, default=2, help="untimed rounds of both commands before measuring, to warm caches, JITs and disks")
+    ck.add_argument("--seed", type=int, help="random seed for the run order; recorded in the output, so a run can be repeated exactly")
+    ck.add_argument("--timeout", type=float, default=3600, help="stop any single run after this many seconds and abort (default 3600; 0 for no limit)")
     ck.add_argument("--calibration", metavar="FILE", help="this host's calibration.json (detection floor; allows verdicts off Linux)")
     ck.add_argument("--out", help="directory for samples.json, env.json and report.md")
     ck.add_argument("--fail", action="store_true", help="exit 4 when the verdict is against the claim")
@@ -490,12 +508,13 @@ def parser():
     bn.add_argument("--head", default="HEAD", help="candidate ref (default HEAD)")
     bn.add_argument("--setup", help="shell command run once in each worktree before measuring (e.g. a build)")
     bn.add_argument("--runs", type=int, help="interleaved blocks (default: 10, more for big suites so Holm can still flag)")
-    bn.add_argument("--warmup", type=int, default=1)
+    bn.add_argument("--warmup", type=int, default=1, help="untimed rounds of the suite on both commits before measuring (default 1)")
     bn.add_argument("--max-minutes", type=float, help="stop starting new blocks after this long (at least 6 blocks always run)")
     bn.add_argument("--aa", action="store_true", help="run base against itself to see how noisy the suite is")
     bn.add_argument("--alpha", type=float, default=0.05, help="family-wise false-alarm rate across the suite (default 0.05)")
     bn.add_argument("--min-effect", type=float, default=0.01, help="changes smaller than this fraction count as no real change")
-    bn.add_argument("--seed", type=int)
+    bn.add_argument("--seed", type=int, help="random seed for the run order; recorded in the output, so a run can be repeated exactly")
+    bn.add_argument("--timeout", type=float, default=3600, help="stop any single suite run after this many seconds and abort (default 3600; 0 for no limit)")
     bn.add_argument("--cpus", help="pin the suite to these CPUs, e.g. 2-5 or 0,2,4 (Linux); on hybrid CPUs, the performance cores")
     bn.add_argument("--out", help="directory for bench.json and summary.md")
     bn.add_argument("--fail-on-regression", action="store_true", help="exit 3 if any benchmark is slower (same as compare)")

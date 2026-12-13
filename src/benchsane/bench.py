@@ -22,6 +22,7 @@ import itertools
 import math
 import os
 import random
+import signal
 import statistics as st
 import subprocess
 import sys
@@ -70,8 +71,10 @@ def min_blocks(benchmarks: int, alpha: float = 0.05) -> int:
 
 
 def default_blocks(benchmarks: int, alpha: float = 0.05) -> int:
-    """10, or enough blocks above the floor to leave room for noisy pairs on big suites."""
-    return max(10, min_blocks(benchmarks, alpha) + 4)
+    """10, or enough blocks above the floor to leave room for noisy pairs on big suites. Always even, so every
+    counterbalanced pair (one base-first block, one head-first) is complete."""
+    n = max(10, min_blocks(benchmarks, alpha) + 4)
+    return n + n % 2
 
 
 def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: float = 0.01) -> list[dict[str, Any]]:
@@ -100,11 +103,23 @@ def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: fl
     return out
 
 
-def _run_suite(cmd: str, cwd: str, output: str, tool: str) -> list[dict[str, Any]]:
+def _run_suite(cmd: str, cwd: str, output: str, tool: str, timeout: float | None = None) -> list[dict[str, Any]]:
     path = os.path.join(cwd, output)
     if os.path.exists(path):
         os.remove(path)
-    p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, check=False)
+    proc = subprocess.Popen(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)
+    try:
+        _out, err = proc.communicate(timeout=timeout or None)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)  # the whole group: the shell and the suite it started
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.communicate()
+        raise RuntimeError(f"benchmark command ran longer than {timeout:g} s in {cwd} and was stopped; "
+                           "raise --timeout (Action: timeout) if a single suite run really takes this long") from None
+    p = subprocess.CompletedProcess(cmd, proc.returncode, _out, err)
     if p.returncode != 0:
         raise RuntimeError(f"benchmark command exited {p.returncode} in {cwd}: {p.stderr[-500:]}")
     if not os.path.exists(path):
@@ -117,7 +132,7 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
               warmup: int = 1, max_minutes: float | None = None, aa: bool = False, seed: int | None = None,
               alpha: float = 0.05, min_effect: float = 0.01, repo: str = ".",
               progress: Callable[[int, int], None] | None = None, cpus: set[int] | None = None,
-              _pinned: list[int] | None = None) -> dict[str, Any]:
+              timeout: float | None = 3600, _pinned: list[int] | None = None) -> dict[str, Any]:
     if cpus:
         if sys.platform != "linux":  # sched_setaffinity is Linux-only; also how mypy narrows it on macOS
             raise RuntimeError("--cpus is only supported on Linux")
@@ -125,7 +140,7 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         os.sched_setaffinity(0, cpus)  # the suite's processes inherit it
         try:
             return run_bench(tool, cmd, output, base, head, runs, setup, warmup, max_minutes, aa, seed, alpha, min_effect,
-                             repo, progress, _pinned=sorted(cpus))
+                             repo, progress, timeout=timeout, _pinned=sorted(cpus))
         finally:
             os.sched_setaffinity(0, saved)
     seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
@@ -140,17 +155,18 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     with worktrees(refs, setup, repo) as (_root, shas, dirs):
         for _ in range(warmup):
             for arm in ("base", "head"):
-                _run_suite(cmd, dirs[arm], output, tool)
+                _run_suite(cmd, dirs[arm], output, tool, timeout)
         done = 0
         while target is None or done < target:
-            if max_minutes and done >= max(6, min_blocks(len(rows), alpha)) and time.time() - started > max_minutes * 60:
+            if (max_minutes and done % 2 == 0 and done >= max(6, min_blocks(len(rows), alpha))
+                    and time.time() - started > max_minutes * 60):  # stop only between complete pairs
                 break
             if done % 2 == 0:  # a fresh pair: pick its first block's order at random
                 order = ["base", "head"]
                 rng.shuffle(order)
             else:  # the pair's second block runs the other way round
                 order = order_log[-1][::-1]
-            got = {arm: {b["name"]: b for b in _run_suite(cmd, dirs[arm], output, tool)} for arm in order}
+            got = {arm: {b["name"]: b for b in _run_suite(cmd, dirs[arm], output, tool, timeout)} for arm in order}
             if target is None:
                 target = default_blocks(len(set(got["base"]) & set(got["head"])), alpha)
             for name in set(got["base"]) & set(got["head"]):
@@ -309,7 +325,17 @@ def rescore(r: dict[str, Any]) -> list[dict[str, Any]]:
     return analyse(rows, r["design"]["alpha"], r["design"]["min_effect"])
 
 
+_TIME_UNITS = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "µs": 1e-6, "ns": 1e-9}
+_SCALE = ((1.0, "s"), (1e-3, "ms"), (1e-6, "µs"), (1e-9, "ns"))
+
+
 def _fmt(v: float, unit: str) -> str:
+    """Time values in the most readable unit (0.0008505 s -> 850.5 µs); keeps any per-thing suffix (ns/iter)."""
+    base, _, per = unit.partition("/")
+    if base in _TIME_UNITS and v > 0:
+        secs = v * _TIME_UNITS[base]
+        factor, name = next(((f, n) for f, n in _SCALE if secs >= f), _SCALE[-1])
+        return f"{secs / factor:.4g} {name}" + (f"/{per}" if per else "")
     return f"{v:.4g} {unit}"
 
 
