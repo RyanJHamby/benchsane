@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "dev.ryanjhamby/benchsane",
   "title": "benchsane",
-  "description": "Read-only benchmark checks for agents: machine fitness, env capture, sound A/B, 110+ cards.",
+  "description": "Read-only benchmark checks for agents: machine fitness, env capture, sound A/B, 119 cards.",
   "repository": {
     "url": "https://github.com/RyanJHamby/benchsane",
     "source": "github"

@@ -4,6 +4,10 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+### Changed
+- Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (about 22 suite runs per job at the defaults) and the measured detection rates up front.
+- `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.
+
 ## 0.3.0 - 2026-12-18
 
 ### Added

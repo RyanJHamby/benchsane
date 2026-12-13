@@ -17,7 +17,8 @@ whatever changed about the machine. benchsane removes the second by measuring bo
   hits both sides equally on average, instead of always favouring whichever side runs second.
 - **Counterbalanced pairs (`bench`).** Blocks come in pairs: the first block's order is random and the
   second runs the other way round. Carryover from the previous run (warm caches, JIT state, GC heap, heat)
-  then adds `+c` to half the log-ratios and `-c` to the other half, exactly, instead of only on average.
+  then adds `+c` to half the log-ratios and `-c` to the other half by design, instead of only on average
+  over random orders. It cancels exactly when the carryover is constant, and on average when it varies.
   The median stays near the true effect, and the order effect itself is estimated: half the difference
   between the median log-ratio of head-second and base-second blocks, with an exact permutation test over
   the order labels (Bonferroni across the suite at 1%). A flagged order effect is reported, with the advice

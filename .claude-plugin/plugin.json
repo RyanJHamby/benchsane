@@ -2,7 +2,7 @@
   "name": "benchsane",
   "displayName": "benchsane",
   "version": "0.3.0",
-  "description": "Sound benchmarking for coding agents: a Skill that keeps your agent from quoting unmeasured speedups, plus a read-only MCP server (machine fitness check, env capture, paired A/B compare, evidence verification, 110+ knowledge cards).",
+  "description": "Sound benchmarking for coding agents: a Skill that keeps your agent from quoting unmeasured speedups, plus a read-only MCP server (machine fitness check, env capture, paired A/B compare, evidence verification, 119 knowledge cards, 41 source-checked).",
   "author": {
     "name": "Ryan Hamby",
     "url": "https://github.com/RyanJHamby"
