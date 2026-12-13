@@ -17,7 +17,7 @@ Every benchsane output uses the same vocabulary, so scripts, agents and people r
 | `export --to evidence` | `benchsane.evidence/v0` (draft) | A claim's numbers, method and rerun command, for a PR body. See [EVIDENCE.md](EVIDENCE.md) |
 | `report.md` | None (for people) | Result, claim, method, host, warnings, data |
 
-Print a schema with `benchsane schema result` (also `comparison`, `doctor`, `env`, `calibration`, `evidence`, `plan`, `check`, `bench`). They're JSON Schema draft 2020-12 files, and the test suite validates real output against them.
+Print a schema with `benchsane schema result` (also `comparison`, `doctor`, `env`, `calibration`, `evidence`, `plan`, `check`, `bench`, `run`). They're JSON Schema draft 2020-12 files, and the test suite validates real output against them.
 
 **Versioning.** Within `v1`, fields may be added but won't be renamed or removed, and meanings won't change. Breaking changes get `v2`. Ignore fields you don't recognize. Until the 1.0 release, a `v1` schema may still change, and any change will be listed in the release notes.
 
@@ -80,6 +80,27 @@ benchsane export samples.json --to claim               # Just the sentence
 | [Bencher](https://bencher.dev/docs/reference/bencher-metric-format) | `bmf` | `value` is the median, and the bounds are min and max. BMF has no unit field, so the measure is named `wall-time-seconds` |
 | [github-action-benchmark](https://www.github.com/benchmark-action/github-action-benchmark) | `github-benchmark` | Use with `tool: customSmallerIsBetter`. `value` is the median, and `range` is the median absolute deviation |
 
+## Run records
+
+`bench --out DIR` writes a run directory that ties the verdicts to the CI job, the exact inputs and the raw output of every suite run:
+
+```
+DIR/
+  manifest.json          benchsane.run/v1 (benchsane schema run)
+  bench.json             results (benchsane.bench/v1)
+  summary.md             ends with the run id
+  blobs/sha256/<hex>     each raw suite output file, named by its sha256
+  SHA256SUMS             every file above
+```
+
+The manifest records the benchsane version and a digest of its installed files; the CI job (GitHub `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`, `GITHUB_WORKFLOW_REF`, `ImageOS`, `ImageVersion`, `RUNNER_*`; GitLab `CI_PIPELINE_ID`, `CI_JOB_ID`, `CI_RUNNER_ID`; Jenkins `BUILD_URL`); base and head commit and tree SHAs with the sha256 of each lockfile at each ref; the command line; cgroup CPU and memory limits, SMT state and the DMI product name (the instance type on most clouds); and, for every suite run, its phase, block, side, start time, monotonic start and end, exit code and the sha256 of its raw output. Environment variables: a short allowlist that changes what is measured (`RUSTFLAGS`, `CFLAGS`, `GOMAXPROCS`, `OMP_NUM_THREADS`, `PYTHONHASHSEED`, `CUDA_VISIBLE_DEVICES`, …) in clear; every other variable by name and the sha256 of its value; names that look like credentials (`TOKEN`, `SECRET`, `KEY`, `PASS`, …) by name only. Hostnames and usernames are not recorded.
+
+**Run id.** `run_id` is the sha256 of the manifest in RFC 8785 canonical JSON, with the `run_id` field left out. It's shown as `bsr_` plus 12 hex digits. Anyone with the directory can recompute it; changing any recorded byte changes it.
+
+**`benchsane verify DIR`** checks a run without rerunning anything: every file against SHA256SUMS (and no unlisted files), the run id against the manifest, `bench.json` and every blob against the manifest's hashes, each raw output re-parsed to the recorded values, and the verdicts recomputed from the raw values (`rescore`), which must match byte for byte. It exits 0, or 1 and names each problem. Editing a verdict and then redoing every hash still fails, because the verdict no longer follows from the data; editing a raw value fails against the raw output.
+
+`bench` refuses to write into a directory that already holds a run (exit 2).
+
 ## Exit codes
 
 | Code | Meaning |
@@ -99,6 +120,7 @@ Code 1 per command:
 | `check` | `--claim-from` has no speed claim, or a command or `setup` failed, couldn't be started or timed out |
 | `doctor` | The host was graded `smoke`, or any warning with `--strict` |
 | `evidence verify` | A block's numbers, digest or claim sentence don't match its data |
+| `verify` | A run directory's hashes, run id, raw outputs or verdicts don't match |
 | `claims` | No speed claim found |
 | `plan` | No run count reaches the requested power |
 

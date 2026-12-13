@@ -121,7 +121,7 @@ Capture everything in the right-hand columns. `capture` automates the rows marke
 
 **Why cards and one package.** One source of truth prevents the KB, checks and agent instructions from drifting apart. Tests make each `doctor` finding resolve to a card.
 
-**Why the Skill comes first and MCP second.** A Skill's metadata costs [around 100 tokens until triggered](https://www.developersdigest.tech/blog/mcp-servers-vs-agent-skills-2026), while MCP schemas are [often loaded up front](https://parallel.ai/articles/mcp-vs-skills-vs-clis). The workflow is instructions plus a CLI, which suits a Skill. MCP remains for clients without a shell, or for a remote host you want to check.
+**Why the Skill comes first and MCP second.** A Skill's metadata costs [around 100 tokens until triggered](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview), while MCP schemas are [loaded up front by most clients](https://www.anthropic.com/engineering/code-execution-with-mcp). The workflow is instructions plus a CLI, which suits a Skill. MCP remains for clients without a shell, or for a remote host you want to check.
 
 **Why `doctor` never fixes anything.** Disabling ASLR or changing governors on a shared or work machine is a real change with security and fleet implications, and it isn't always right for the question at hand. `pyperf system tune` exists for people who want this.
 

@@ -170,6 +170,10 @@ The rates the README quotes come from run 48699042389, the same data the sign te
 - macOS stays out of the threshold rows, as published.
 - **Correction, 2026-12-13 01:13 UTC (after dispatch):** `main` moved to 0c9e2be (PR 93) between writing this and dispatching, so run [49049675601](https://github.com/RyanJHamby/benchsane/actions/runs/49049675601) (dispatched 01:10:44 UTC, 11 s after this entry was pushed) ran at 0c9e2be. The only differences from 169c5f9 in code that the run or the analysis uses: `ab._run_once` gained a timeout and clearer start-up errors (off when no timeout is given, which is how `calibrate` calls it) and `bench.py` gained timeouts, even default round counts and unit formatting. `sign_p`, `calibrate.py`, the workflow and `scripts/threshold_vs_paired.py` are unchanged. The analysis and pass bars above stand as written.
 
+## 2026-12-13 (agent/numbers-registry)
+
+The METHODOLOGY table had no committed script. `scripts/methodology_table.py` pools each runner label's shards from run 48699042389 and scores them with `calibrate.score` (exact sign interval, 30 blocks, levels 95% and 99%). Its output matched the published table to the last digit (0.1/0.5/0.7% false alarms, 85.6/90.1/39.9% power, 4.3/4.1/7.4% detectable), so the table is now that output verbatim, with the effective planted effect added (4.5% on ubuntu-latest, which is why the old label said ~4.5%). `scripts/reproduce.sh` with no arguments downloaded the 29 artifacts, matched the dataset digest bd7c90c9…65e0, and reproduced all 23 registered numbers and the recorded threshold-vs-paired output.
+
 ## 2026-12-13 (amendment to the held-out pre-registration, before any held-out data was downloaded)
 
 Committed while run 49049675601 is still running and before any of its artifacts were downloaded or looked at.

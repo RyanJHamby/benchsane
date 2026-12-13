@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Measure how often `ab`'s paired analysis is wrong on this host, instead of assuming it.
 
 Two kinds of trial, each a full randomized-block run in fresh processes:

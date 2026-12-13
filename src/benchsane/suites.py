@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Read the benchmark output a repository already produces, in the formats github-action-benchmark knows.
 
 `parse(tool, text)` returns one entry per benchmark: {"name", "value", "unit", "bigger_is_better"}. Tool

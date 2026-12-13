@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Run a repository's own benchmark suite on two git refs, interleaved, and say which changes are real.
 
 This is the drop-in upgrade path for github-action-benchmark users: the same `tool` names and output
@@ -103,36 +104,51 @@ def analyse(rows: dict[str, dict[str, Any]], alpha: float = 0.05, min_effect: fl
     return out
 
 
-def _run_suite(cmd: str, cwd: str, output: str, tool: str, timeout: float | None = None) -> list[dict[str, Any]]:
+def _run_suite(cmd: str, cwd: str, output: str, tool: str, timeout: float | None = None,
+               log: list[dict[str, Any]] | None = None, label: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Run the suite once in `cwd` and parse its output file. With `log`, appends what a run record needs:
+    timestamps, exit code and the raw output text (merged with `label`, e.g. block and side)."""
     path = os.path.join(cwd, output)
     if os.path.exists(path):
         os.remove(path)
+    started_at, mono0 = formats.now(), time.monotonic()
     proc = subprocess.Popen(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             start_new_session=True)
     try:
         _out, err = proc.communicate(timeout=timeout or None)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)  # the whole group: the shell and the suite it started
-        except (ProcessLookupError, PermissionError):
-            pass
+        if sys.platform == "win32":
+            proc.kill()
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)  # the whole group: the shell and the suite it started
+            except (ProcessLookupError, PermissionError):
+                pass
         proc.communicate()
         raise RuntimeError(f"benchmark command ran longer than {timeout:g} s in {cwd} and was stopped; "
                            "raise --timeout (Action: timeout) if a single suite run really takes this long") from None
     p = subprocess.CompletedProcess(cmd, proc.returncode, _out, err)
+    mono1 = time.monotonic()
     if p.returncode != 0:
         raise RuntimeError(f"benchmark command exited {p.returncode} in {cwd}: {p.stderr[-500:]}")
     if not os.path.exists(path):
         raise RuntimeError(f"benchmark command didn't write {output}")
     with open(path, encoding="utf-8", errors="replace") as f:
-        return suites.parse(tool, f.read())
+        text = f.read()
+    if log is not None:
+        log.append(dict(label or {}, started_at=started_at, monotonic_start=mono0, monotonic_end=mono1,
+                        exit_code=p.returncode, output=text))
+    return suites.parse(tool, text)
 
 
 def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", runs: int | None = None, setup: str | None = None,
               warmup: int = 1, max_minutes: float | None = None, aa: bool = False, seed: int | None = None,
               alpha: float = 0.05, min_effect: float = 0.01, repo: str = ".",
               progress: Callable[[int, int], None] | None = None, cpus: set[int] | None = None,
-              timeout: float | None = 3600, _pinned: list[int] | None = None) -> dict[str, Any]:
+              timeout: float | None = 3600, _pinned: list[int] | None = None,
+              log: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Run the suite on base and head in counterbalanced interleaved blocks and judge each benchmark.
+    `log`, if given, receives one entry per suite run (see _run_suite), for `runrecord.write`."""
     if cpus:
         if sys.platform != "linux":  # sched_setaffinity is Linux-only; also how mypy narrows it on macOS
             raise RuntimeError("--cpus is only supported on Linux")
@@ -140,7 +156,7 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         os.sched_setaffinity(0, cpus)  # the suite's processes inherit it
         try:
             return run_bench(tool, cmd, output, base, head, runs, setup, warmup, max_minutes, aa, seed, alpha, min_effect,
-                             repo, progress, timeout=timeout, _pinned=sorted(cpus))
+                             repo, progress, timeout=timeout, _pinned=sorted(cpus), log=log)
         finally:
             os.sched_setaffinity(0, saved)
     seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
@@ -153,9 +169,9 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
     order_log: list[list[str]] = []
     target = runs
     with worktrees(refs, setup, repo) as (_root, shas, dirs):
-        for _ in range(warmup):
+        for w in range(warmup):
             for arm in ("base", "head"):
-                _run_suite(cmd, dirs[arm], output, tool, timeout)
+                _run_suite(cmd, dirs[arm], output, tool, timeout, log, {"phase": "warmup", "block": w, "side": arm})
         done = 0
         while target is None or done < target:
             if (max_minutes and done % 2 == 0 and done >= max(6, min_blocks(len(rows), alpha))
@@ -166,7 +182,9 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
                 rng.shuffle(order)
             else:  # the pair's second block runs the other way round
                 order = order_log[-1][::-1]
-            got = {arm: {b["name"]: b for b in _run_suite(cmd, dirs[arm], output, tool, timeout)} for arm in order}
+            got = {arm: {b["name"]: b for b in _run_suite(cmd, dirs[arm], output, tool, timeout, log,
+                                                            {"phase": "measure", "block": done, "side": arm})}
+                   for arm in order}
             if target is None:
                 target = default_blocks(len(set(got["base"]) & set(got["head"])), alpha)
             for name in set(got["base"]) & set(got["head"]):

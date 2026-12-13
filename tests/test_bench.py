@@ -126,9 +126,10 @@ def test_cli_bench(repo, tmp_path, capsys, monkeypatch):
     assert "| `BenchmarkA` |" in capsys.readouterr().out
     assert json.loads((out / "bench.json").read_text())["counts"]["slower"] == 1
     assert (out / "summary.md").read_text().startswith("**benchsane:**")
-    assert cli.main([*args, "--fail-on-regression"]) == 3
+    again = [a if a != str(out) else str(tmp_path / "res2") for a in args]  # a run directory is never reused
+    assert cli.main([*again, "--fail-on-regression"]) == 3
     capsys.readouterr()
-    few = [a if a != "8" else "4" for a in args]  # 4 runs, 2 benchmarks: below the floor of 7
+    few = [a if a != "8" else "4" for a in args if a not in ("--out", str(out))]  # 4 runs, 2 benchmarks: below the floor of 7
     assert cli.main(few) == 0 and "too few to flag anything" in capsys.readouterr().out
     assert cli.main(["bench", "--tool", "go", "--run", "true", "--output", "missing.txt", "--base", "base", "--runs", "6"]) == 1
     assert cli.main(["schema", "bench"]) == 0

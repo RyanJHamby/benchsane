@@ -168,3 +168,12 @@ def test_setup_refuses_old_python(tmp_path):
     (tmp_path / "rt").mkdir()
     p = subprocess.run(["bash", "-e", "-c", step_script("setup")], env=env, capture_output=True, text=True, check=False)
     assert p.returncode == 1 and "3.10 or newer" in p.stdout and "3.8.10" in p.stdout
+
+
+def test_setup_refuses_windows_runners():
+    env = dict(os.environ, RUNNER_OS="Windows", GITHUB_ACTION_PATH=str(ROOT))
+    p = subprocess.run(["bash", "-e", "-c", step_script("setup")], env=env, capture_output=True, text=True, check=False)
+    assert p.returncode == 1 and "Linux and macOS runners only" in p.stdout
+    ok = subprocess.run(["bash", "-e", "-c", step_script("setup")], env=dict(env, RUNNER_OS="Linux"),
+                        capture_output=True, text=True, check=False)
+    assert ok.returncode == 0, ok.stdout + ok.stderr

@@ -62,7 +62,7 @@ Use time-to-accuracy or time-per-epoch at fixed model quality: throughput alone 
 ## ml.inference — LLM and model serving
 tags: ml, inference, gpu, latency
 status: unverified
-source: https://lucaberton.com/blog/nvidia-aiperf-llm-inference-benchmarking-guide/
+source: https://github.com/ai-dynamo/aiperf
 
 Separate TTFT (dominated by prompt processing), inter-token latency, output throughput and requests per second. Sweep concurrency or arrival rate, and report percentiles and goodput under an SLO. Fix prompt and output lengths (and `ignore_eos` if synthetic), model, quantization and precision, batching policy and KV-cache settings. TTFT without stated prompt length is meaningless, and synthetic random prompts defeat prefix caches, which real traffic may benefit from. Use GuideLLM, AIPerf, or Inference Perf rather than a stopwatch.
 
