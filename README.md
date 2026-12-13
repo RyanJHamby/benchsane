@@ -15,7 +15,7 @@ Benchmark alerts in CI usually compare the PR's numbers with numbers stored from
 
 **What it costs and what it catches, at the defaults:** 22 to 34 suite runs per job: 10 to 16 rounds of base and PR (more rounds for suites with more benchmarks, so the Holm-corrected test can still flag something), plus a warm-up round. On `ubuntu-latest`, in a [pre-registered held-out run](https://github.com/RyanJHamby/benchsane/blob/main/docs/calibration/holdout-49049675601.md) scored blind, 10 rounds raised false alarms on 2.4% of unchanged benchmarks (95% interval [1.5, 3.6]) and caught 81.3% of real 10% slowdowns and 37.8% of real 5% slowdowns; 30 rounds caught 99.9% of the 10% slowdowns and 91.4% of the 5% ones. Those rates are for a single benchmark. In a suite, Holm's correction raises the bar for each benchmark, so at the default run counts a 10% slowdown in one benchmark was caught 67.9% of the time in a 10-benchmark suite and 62.7% in a 40-benchmark suite ([PARITY.md](https://github.com/RyanJHamby/benchsane/blob/main/docs/PARITY.md)). The earlier exploratory run is [shown next to it](https://github.com/RyanJHamby/benchsane/blob/main/docs/calibration/README.md#results-two-runs-side-by-side). `benchsane calibrate` measures the same for your suite on your runner.
 
-If you use github-action-benchmark, migrating is a few lines: keep your `tool` and `output-file-path`, move the benchmark command into `run`, and fetch full history. benchsane doesn't keep history or post comments, and doesn't read `jmh`, `benchmarkdotnet`, `julia` or `benchmarkluau` output yet. For Rust's criterion, run `cargo bench -- --output-format bencher`.
+If you use github-action-benchmark, migrating is a few lines: keep your `tool` and `output-file-path`, move the benchmark command into `run`, and fetch full history. It reads all twelve of github-action-benchmark's `tool` formats, plus hyperfine, pyperf, Bencher's BMF, JUnit XML and CSV ([input formats](https://github.com/RyanJHamby/benchsane/blob/main/docs/INPUT-FORMATS.md)). It doesn't keep history or post comments. For Rust's criterion, run `cargo bench -- --output-format bencher`.
 
 ```yaml
 - uses: actions/checkout@v7
@@ -23,7 +23,7 @@ If you use github-action-benchmark, migrating is a few lines: keep your `tool` a
     fetch-depth: 0
 - uses: RyanJHamby/benchsane@v0
   with:
-    tool: go                          # cargo, go, benchmarkjs, pytest, googlecpp, catch2, custom*
+    tool: go                          # any github-action-benchmark tool, or hyperfine, pyperf, bmf, junit, csv
     output-file-path: output.txt
     run: go test -bench . -run '^$' > output.txt
 ```

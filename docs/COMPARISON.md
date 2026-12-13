@@ -11,7 +11,7 @@ what the tool's own documentation says it does, as of December 2026. Corrections
 | Needs a server or account | No | No (stores data in a branch) | Yes (hosted or your own) | Yes |
 | Network access during a run | None | Pushes to the data branch | Uploads results | Uploads results |
 | Keeps history and dashboards | No | Yes (charts on GitHub Pages) | Yes | Yes |
-| Reads `cargo`, `go`, `pytest`, `benchmarkjs`, `googlecpp`, `catch2`, custom JSON | Yes, same `tool` names as github-action-benchmark | Yes | Yes, through adapters | Through its own language integrations |
+| Reads github-action-benchmark's 12 output formats (`cargo`, `go`, `pytest`, `jmh`, `benchmarkdotnet`, …) | Yes, same `tool` names, plus hyperfine, pyperf, BMF, JUnit XML and CSV | Yes | Yes, through adapters | Through its own language integrations |
 
 ## Same-job comparison isn't new
 
@@ -52,7 +52,7 @@ the better choice: tango and zenbench, for instance, measure inside one process 
 - **You want PR checks with a known false-alarm rate, with nothing to host:** benchsane. It measures base and PR in the same job, so a faster or slower runner affects both sides equally. The cost is CI time: 22 to 34 suite runs per job at the defaults, depending on suite size. [Measured false-alarm and detection rates on GitHub runners](calibration/threshold-vs-paired.md).
 - **You want long-term history and dashboards:** Bencher or CodSpeed, or github-action-benchmark's charts. benchsane doesn't store history; pair it with one of them.
 - **You need stable numbers for very small CPU-bound changes:** CodSpeed's CPU simulation doesn't depend on runner speed. It leaves out system calls, so I/O-heavy code is better measured by wall time.
-- **You already use github-action-benchmark:** keep your `tool` and `output-file-path`, move the benchmark command into `run`, and add `fetch-depth: 0`. benchsane keeps no history and posts no comments, and it doesn't read `jmh`, `benchmarkdotnet`, `julia` or `benchmarkluau` output yet. See [MIGRATING.md](MIGRATING.md). You can keep github-action-benchmark for the charts and use benchsane for the PR verdict.
+- **You already use github-action-benchmark:** keep your `tool` and `output-file-path`, move the benchmark command into `run`, and add `fetch-depth: 0`. benchsane reads all twelve of its `tool` formats, plus hyperfine, pyperf, BMF, JUnit XML and CSV ([INPUT-FORMATS.md](INPUT-FORMATS.md)). It keeps no history and posts no comments. See [MIGRATING.md](MIGRATING.md). You can keep github-action-benchmark for the charts and use benchsane for the PR verdict.
 - **You're on GitLab, Jenkins, Forgejo or an air-gapped network:** benchsane is a standard-library Python CLI with no network calls; the CI step is `benchsane bench ...`. See [the CI guide](CI.md).
 
 ## Frequently asked
