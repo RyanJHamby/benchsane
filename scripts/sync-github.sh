@@ -62,9 +62,32 @@ git commit -q -m "Sync .github from docs/maintainers (${changed[*]})"
 git push -q -u origin "$BRANCH" --force-with-lease
 pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
 if [ -z "$pr" ]; then
+  body="$(mktemp)"
+  {
+    echo "## Summary"
+    echo "Applies reviewed workflow and template changes to \`.github/\`, copied byte for byte by \`scripts/sync-github.sh\`."
+    echo; echo "## Motivation"
+    echo "Agents can't edit \`.github/\`, so these files are reviewed in their own PRs under \`docs/\` first. This PR adds nothing beyond those reviewed copies."
+    echo; echo "## What changed"
+    for pair in "${PAIRS[@]}"; do
+      dst="${pair#*:}"
+      for c in "${changed[@]}"; do
+        if [ "$c" = "$dst" ]; then
+          echo "- \`$dst\` ← \`${pair%%:*}\` (last changed in $(git log -1 --format='%h %s' -- "${pair%%:*}"))"
+        fi
+      done
+    done
+    echo; echo "## Test evidence"
+    echo "- Each destination is a byte copy of its source (\`cp\`); files already identical (\`cmp\`) are left out."
+    echo "- The source files' own PRs carry their tests."
+    echo; echo "## Risk"
+    echo "Tier 3 (CI and release configuration), limited to what the source PRs reviewed. Workflows take effect on their next trigger."
+    echo; echo "## Follow-ups"
+    echo "None."
+  } > "$body"
   gh pr create --repo "$REPO" --base main --head "$BRANCH" \
     --title "Sync .github from docs/maintainers" \
-    --body "Copies the reviewed files in docs/maintainers/ into .github/ (scripts/sync-github.sh): ${changed[*]}" >/dev/null
+    --body-file "$body" >/dev/null
   pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
 fi
 gh pr merge "$pr" --repo "$REPO" --merge --admin --delete-branch
