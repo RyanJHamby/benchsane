@@ -41,8 +41,8 @@ inputs:
     description: "compare mode: candidate result file"
     default: ""
   min-effect:
-    description: "compare and bench modes: smallest effect that counts, as a fraction"
-    default: "0.01"
+    description: "compare and bench modes: smallest effect that counts, as a fraction (empty: 0.03 in bench mode, where separate builds move compiled suites by 1-3%; 0.01 in compare mode)"
+    default: ""
   fail-on-regression:
     description: "compare and bench modes: fail the job if anything is slower"
     default: "false"
@@ -130,7 +130,8 @@ runs:
         if [ -z "$BASE" ]; then
           echo "::error::bench mode needs a base ref: run on pull_request, or set base (and check out with fetch-depth: 0)"; exit 2
         fi
-        args=(bench --tool "$TOOL" --output "$OUTPUT" --run "$RUN" --base "$BASE" --head HEAD --min-effect "$MIN_EFFECT" --out "$work/run")
+        args=(bench --tool "$TOOL" --output "$OUTPUT" --run "$RUN" --base "$BASE" --head HEAD --out "$work/run")
+        [ -n "$MIN_EFFECT" ] && args+=(--min-effect "$MIN_EFFECT")
         [ -n "$SETUP" ] && args+=(--setup "$SETUP")
         [ -n "$RUNS" ] && args+=(--runs "$RUNS")
         [ -n "$MAX_MINUTES" ] && args+=(--max-minutes "$MAX_MINUTES")
@@ -161,7 +162,8 @@ runs:
         FAIL: ${{ inputs.fail-on-regression }}
       run: |
         benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
-        args=(compare "$BASELINE" "$CANDIDATE" --min-effect "$MIN_EFFECT")
+        args=(compare "$BASELINE" "$CANDIDATE")
+        [ -n "$MIN_EFFECT" ] && args+=(--min-effect "$MIN_EFFECT")
         [ "$FAIL" = "true" ] && args+=(--fail-on-regression)
         set +e
         out="$(benchsane "${args[@]}" 2>&1)"; rc=$?

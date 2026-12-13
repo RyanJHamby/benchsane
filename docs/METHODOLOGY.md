@@ -77,7 +77,7 @@ A run below the minimum is labelled as unable to flag anything, rather than repo
 
 | Verdict | Condition |
 |---|---|
-| slower / faster | Holm-adjusted p < `alpha`, and the median change is at least `min_effect` (default 1%) |
+| slower / faster | Holm-adjusted p < `alpha`, and the median change is at least `min_effect` (default 3% in `bench`, 1% in `compare` and `ab`) |
 | below-threshold | Holm-adjusted p < `alpha`, but the change is smaller than `min_effect` |
 | no-detectable-difference | Holm-adjusted p ≥ `alpha` |
 

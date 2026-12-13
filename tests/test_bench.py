@@ -198,3 +198,14 @@ def test_cli_calibrate_on_own_suite(repo, tmp_path, capsys, monkeypatch):
     assert rc == 0 and "Detectable on this runner" in out and "base against itself" in out
     assert json.loads((tmp_path / "cal" / "bench.json").read_text())["mode"] == "aa"
     assert cli.main(["calibrate", "--tool", "go"]) == 2
+
+
+def test_bench_default_min_effect_is_three_percent(repo, tmp_path, monkeypatch):
+    """Field test on real suites: separate builds moved compiled benchmarks by 1-3.4% with no relevant change, so
+    bench reports changes from 3% by default. compare and ab keep 1%."""
+    assert bench.BENCH_MIN_EFFECT == 0.03
+    r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=6, seed=1, repo=str(repo))
+    assert r["design"]["min_effect"] == 0.03
+    monkeypatch.chdir(repo)
+    args = cli.parser().parse_args(["bench", "--tool", "go", "--run", "x", "--output", "out.txt", "--base", "base"])
+    assert args.min_effect == 0.03
