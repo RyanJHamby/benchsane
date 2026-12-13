@@ -71,7 +71,46 @@ benchmarks (12 rounds for 2 benchmarks, 16 for 40). If a run has too few rounds 
 summary says so. Use `max-minutes` to cap the time. benchsane never stops below the minimum.
 
 Shorten your suite's own repetition (e.g. `-benchtime`, `--benchmark-min-rounds`) before you cut rounds.
-Many short paired rounds beat a few long ones on noisy runners.
+Many short paired rounds beat a few long ones on noisy runners. benchsane does the repetition, so the suite's
+own can go:
+
+| Harness | Shorter per-run settings |
+|---|---|
+| criterion | `cargo bench -- --output-format bencher --warm-up-time 0.5 --measurement-time 1` |
+| Google Benchmark | drop `--benchmark_repetitions`, add `--benchmark_min_time=0.1s` (`0.1` before v1.8) |
+| go test | `-benchtime=200ms` (or a fixed count such as `-benchtime=1000x`) |
+| pytest-benchmark | `--benchmark-max-time=0.1` |
+
+Measured on forks of real projects (GitHub `ubuntu-latest`, whole job including setup and warm-up, each suite at
+its own default settings; A/A and slowdown runs):
+
+| Project | Harness, benchmarks | Job time | Runs |
+|---|---|---|---|
+| nil-go/konf | go test, 3 | 2.0 and 2.1 min | [A/A](https://github.com/RyanJHamby/konf/actions/runs/49137884344), [slowdown](https://github.com/RyanJHamby/konf/actions/runs/49137886414) |
+| modern-python/modern-di | pytest-benchmark, 34 | 5.1 and 4.4 min | [A/A](https://github.com/RyanJHamby/modern-di/actions/runs/49137896996), [slowdown](https://github.com/RyanJHamby/modern-di/actions/runs/49137898996) |
+| Mathics3/mathics-core | pytest-benchmark, 73 | 12.7 and 19.0 min | [A/A](https://github.com/RyanJHamby/mathics-core/actions/runs/49137901191), [slowdown](https://github.com/RyanJHamby/mathics-core/actions/runs/49137903809) |
+| vue-compiler | benchmark.js, 11 | 30.7 and 30.5 min | [A/A](https://github.com/RyanJHamby/vue-compiler/actions/runs/49137910207), [slowdown](https://github.com/RyanJHamby/vue-compiler/actions/runs/49137912266) |
+| sourcegraph/conc | go test `-benchtime 5s`, 11 | 38 and 42 min | [A/A](https://github.com/RyanJHamby/conc/actions/runs/49137880234), [slowdown](https://github.com/RyanJHamby/conc/actions/runs/49137882101) |
+| sheeki03/tirith | criterion, 23 | 113 and 100 min, stopped by `max-minutes: 90` at 10 rounds | [A/A](https://github.com/RyanJHamby/tirith/actions/runs/49137892694), [slowdown](https://github.com/RyanJHamby/tirith/actions/runs/49137894771) |
+
+The last three are the ones to shorten: conc's `-benchtime 5s` and criterion's default timing are what cost the
+time, not the number of benchmarks. [COST.md](COST.md)
+has each harness's defaults and `--budget-minutes`.
+
+## Each checkout is a fresh worktree
+
+benchsane measures the base and the PR in temporary git worktrees, so anything set up only in your main checkout
+is not there:
+
+- **Python environments.** A virtualenv or editable install in the main checkout isn't seen by the worktrees.
+  In a src layout, an editable install points at the main checkout's code, so both sides would measure the same
+  code. Build the environment in each worktree with `setup`, e.g. `setup: uv sync --all-extras` or
+  `setup: python -m venv .venv && .venv/bin/pip install -e .`, and run the suite from that environment.
+- **Per-directory toolchain pins.** `rustup override set`, `pyenv local`, `.tool-versions` handled by a shell hook,
+  and direnv are tied to the directory. They don't follow into the worktree. On a field test,
+  `rustup override set nightly` silently gave stable and the build failed. Set the toolchain for the job instead:
+  `rustup default nightly`, `pyenv global`, or the `toolchain:` input of your setup action. A `rust-toolchain.toml`
+  committed in the repository does work, because it is part of the checkout.
 
 ## How small a change can your suite catch?
 
