@@ -10,15 +10,21 @@ is read as the median time per round rather than ops/sec, because the median is 
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 import statistics as st
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from typing import Any
 
 Bench = dict[str, Any]
 
-TOOLS = ("cargo", "go", "benchmarkjs", "pytest", "googlecpp", "catch2", "customSmallerIsBetter", "customBiggerIsBetter")
+TOOLS = ("cargo", "go", "benchmarkjs", "pytest", "googlecpp", "catch2", "julia", "jmh", "benchmarkdotnet", "benchmarkluau",
+         "customSmallerIsBetter", "customBiggerIsBetter",
+         # Beyond github-action-benchmark's list:
+         "hyperfine", "pyperf", "bmf", "junit", "csv")
 
 
 def _num(s: str) -> float:
@@ -32,7 +38,8 @@ def _cargo(text: str) -> list[Bench]:
     for line in text.splitlines():
         m = rx.match(line)
         if m:
-            out.append({"name": m.group(1).strip(), "value": _num(m.group(2)), "unit": m.group(3), "bigger_is_better": False})
+            unit = m.group(3)
+            out.append({"name": m.group(1).strip(), "value": _num(m.group(2)), "unit": unit, "bigger_is_better": unit.endswith("/s")})
     return out
 
 
@@ -133,6 +140,159 @@ def _catch2(text: str) -> list[Bench]:
     return out
 
 
+def _json(tool: str, text: str, hint: str) -> Any:
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{tool} output must be {hint}: {e}") from e
+
+
+def _julia(text: str) -> list[Bench]:
+    # BenchmarkTools.save("out.json", median(run(suite))): [{versions}, [["BenchmarkGroup", {"data": {...}}], ...]]
+    data = _json("julia", text, 'the JSON written by BenchmarkTools.save("out.json", median(results))')
+    out: list[Bench] = []
+
+    def walk(node: list[Any], path: list[str]) -> None:
+        for key, value in node[1]["data"].items():
+            kind = value[0]
+            if kind == "BenchmarkGroup":
+                walk(value, [*path, str(key)])
+            elif kind == "TrialEstimate":
+                out.append({"name": "/".join([*path, str(key)]), "value": float(value[1]["time"]), "unit": "ns", "bigger_is_better": False})
+            elif kind == "Trial":
+                raise ValueError("julia output holds raw Trials; save an estimate instead: "
+                                 'BenchmarkTools.save("out.json", median(results))')
+            else:
+                raise ValueError(f"julia output has an unsupported entry type {kind!r}")
+    for group in data[1]:
+        walk(group, [])
+    return out
+
+
+def _jmh(text: str) -> list[Bench]:
+    # java -jar benchmarks.jar -rf json -rff out.json. Throughput modes report ops/time (bigger is better), the others
+    # time/op. Parameters join the name the way github-action-benchmark writes them.
+    data = _json("jmh", text, "the JSON written by -rf json")
+    out = []
+    for b in data:
+        params = f" ( {json.dumps(b['params'], separators=(',', ':'))} )" if b.get("params") else ""
+        unit = str(b["primaryMetric"]["scoreUnit"])
+        out.append({"name": b["benchmark"] + params, "value": float(b["primaryMetric"]["score"]), "unit": unit,
+                    "bigger_is_better": unit.startswith("ops/")})
+    return out
+
+
+def _benchmarkdotnet(text: str) -> list[Bench]:
+    # --exporters json. Statistics.Median in ns, for the same reason pytest is read by its median.
+    data = _json("benchmarkdotnet", text, "the JSON written by --exporters json (or JsonExporter)")
+    return [{"name": b["FullName"], "value": float(b["Statistics"]["Median"]), "unit": "ns", "bigger_is_better": False}
+            for b in data["Benchmarks"] if b.get("Statistics")]
+
+
+def _benchmarkluau(text: str) -> list[Bench]:
+    # SUCCESS: base64      :   15.041ms +/-  0.636% on luau
+    rx = re.compile(r"^SUCCESS:?\s+(\S+)\s+:\s+([0-9.]+)\s*([a-zµ]+)\s")
+    out = []
+    for line in text.splitlines():
+        m = rx.match(line)
+        if m:
+            out.append({"name": m.group(1), "value": float(m.group(2)), "unit": m.group(3), "bigger_is_better": False})
+    return out
+
+
+def _hyperfine(text: str) -> list[Bench]:
+    # hyperfine --export-json out.json 'cmd1' 'cmd2'. Each result is several runs of one command; the value is their
+    # median wall time in seconds. Reads hyperfine 1.x (results[].command and times) and 2.x (schema_version 2:
+    # results[].name or command, measurements[].time_wall_clock). The name is --command-name if given, else the command.
+    data = _json("hyperfine", text, "the JSON written by --export-json")
+    out = []
+    for r in data["results"]:
+        if "measurements" in r:  # 2.x
+            times = [m["time_wall_clock"]["value"] for m in r["measurements"] if "time_wall_clock" in m]
+            value = st.median(times) if times else r["summary"]["time_wall_clock"]["median"]
+        else:  # 1.x
+            value = st.median(r["times"]) if r.get("times") else r["median"]
+        out.append({"name": str(r.get("name") or r["command"]), "value": float(value), "unit": "s", "bigger_is_better": False})
+    return out
+
+
+_PYPERF_UNITS = {"second": "s", "byte": "By", "integer": "1"}
+
+
+def _pyperf(text: str) -> list[Bench]:
+    # pyperf's -o out.json (single benchmark or suite). Each run's values are seconds per loop; the value is their median
+    # over every run, as `pyperf stats` reports. Runs with no values are calibration runs.
+    data = _json("pyperf", text, "the JSON written by pyperf's -o / --output option")
+    top = data.get("metadata", {})
+    out = []
+    for b in data["benchmarks"]:
+        meta = {**top, **b.get("metadata", {})}
+        values = [v for run in b["runs"] for v in run.get("values", [])]
+        if not values:
+            continue
+        unit = meta.get("unit", "second")
+        out.append({"name": str(meta["name"]), "value": float(st.median(values)), "unit": _PYPERF_UNITS.get(unit, unit),
+                    "bigger_is_better": False})
+    return out
+
+
+# Bencher Metric Format measures. latency and throughput are Bencher's built-ins; wall-time-seconds is what
+# `benchsane export --to bmf` writes. Any other measure is read as smaller-is-better, with its name as the unit.
+_BMF_MEASURES = {"latency": ("ns", False), "throughput": ("ops/s", True), "build-time": ("s", False),
+                 "file-size": ("By", False), "wall-time-seconds": ("s", False)}
+
+
+def _bmf(text: str) -> list[Bench]:
+    # {"bench": {"latency": {"value": 88.0, "lower_value": ..., "upper_value": ...}, "throughput": {...}}}
+    data = _json("bmf", text, "Bencher Metric Format JSON: {benchmark: {measure: {value}}}")
+    out = []
+    for name, measures in data.items():
+        for measure, metric in measures.items():
+            unit, bigger = _BMF_MEASURES.get(measure, (measure, False))
+            out.append({"name": name if len(measures) == 1 else f"{name} - {measure}", "value": float(metric["value"]),
+                        "unit": unit, "bigger_is_better": bigger})
+    return out
+
+
+def _junit(text: str) -> list[Bench]:
+    # JUnit XML (pytest --junitxml, Maven Surefire, Gradle, go-junit-report, jest-junit, ctest --output-junit).
+    # Each passing testcase's time attribute, in seconds; failed, errored and skipped cases are left out.
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        raise ValueError(f"junit output must be JUnit XML: {e}") from e
+    out = []
+    for case in root.iter("testcase"):
+        if case.get("time") is None or any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+            continue
+        cls = case.get("classname")
+        out.append({"name": f"{cls}::{case.get('name')}" if cls else str(case.get("name")), "value": _num(case.get("time", "")),
+                    "unit": "s", "bigger_is_better": False})
+    return out
+
+
+def _csv(text: str) -> list[Bench]:
+    # A header row with name and value columns; optional unit (default s) and direction (smaller or bigger, default
+    # smaller). Extra columns are ignored, and a name on several rows becomes their median.
+    rows = list(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))))
+    if rows and not {"name", "value"} <= {(k or "").strip().lower() for k in rows[0]}:
+        raise ValueError("csv output needs a header row with name and value columns (optional: unit, direction)")
+    out = []
+    for i, raw in enumerate(rows, start=2):
+        r = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items()}
+        if not r.get("name"):
+            continue
+        direction = r.get("direction", "smaller").lower() or "smaller"
+        if direction not in ("smaller", "bigger"):
+            raise ValueError(f"csv line {i}: direction must be smaller or bigger, not {direction!r}")
+        try:
+            value = _num(r["value"])
+        except ValueError:
+            raise ValueError(f"csv line {i}: value {r['value']!r} for {r['name']!r} isn't a number") from None
+        out.append({"name": r["name"], "value": value, "unit": r.get("unit") or "s", "bigger_is_better": direction == "bigger"})
+    return out
+
+
 def _custom(bigger: bool) -> Callable[[str], list[Bench]]:
     def parse(text: str) -> list[Bench]:
         try:
@@ -144,7 +304,9 @@ def _custom(bigger: bool) -> Callable[[str], list[Bench]]:
 
 
 _PARSERS = {"cargo": _cargo, "go": _go, "benchmarkjs": _benchmarkjs, "pytest": _pytest, "googlecpp": _googlecpp,
-            "catch2": _catch2, "customSmallerIsBetter": _custom(False), "customBiggerIsBetter": _custom(True)}
+            "catch2": _catch2, "julia": _julia, "jmh": _jmh, "benchmarkdotnet": _benchmarkdotnet, "benchmarkluau": _benchmarkluau,
+            "customSmallerIsBetter": _custom(False), "customBiggerIsBetter": _custom(True),
+            "hyperfine": _hyperfine, "pyperf": _pyperf, "bmf": _bmf, "junit": _junit, "csv": _csv}
 
 
 def parse(tool: str, text: str) -> list[Bench]:

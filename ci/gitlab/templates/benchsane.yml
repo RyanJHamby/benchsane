@@ -16,7 +16,7 @@
 spec:
   inputs:
     tool:
-      description: "Output format, same names as github-action-benchmark: cargo, go, benchmarkjs, pytest, googlecpp, catch2, customSmallerIsBetter, customBiggerIsBetter"
+      description: "Output format: every github-action-benchmark name (cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, benchmarkluau, customSmallerIsBetter, customBiggerIsBetter), or hyperfine, pyperf, bmf, junit, csv. See docs/INPUT-FORMATS.md"
     run:
       description: "Command that runs the suite and writes output-file-path; it runs in a checkout of each ref"
     output-file-path:
