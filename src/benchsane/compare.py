@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Load samples from common benchmark formats and compare them."""
 from __future__ import annotations
 

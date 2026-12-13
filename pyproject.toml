@@ -38,7 +38,7 @@ Issues = "https://github.com/RyanJHamby/benchsane/issues"
 Changelog = "https://github.com/RyanJHamby/benchsane/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.2,<3"]
+mcp = ["mcp>=1.10,<3"]
 dev = ["pytest>=8", "jsonschema>=4", "rfc3339-validator", "hypothesis>=6", "mypy>=1.10", "pytest-cov>=5", "scipy>=1.10"]
 
 [project.scripts]
@@ -61,7 +61,7 @@ core-metadata-version = "2.4"
 # Strict typing on the code that decides verdicts. The rest of the package is being brought up to it.
 [tool.mypy]
 python_version = "3.10"
-files = ["src/benchsane/stats.py", "src/benchsane/bench.py", "src/benchsane/suites.py", "src/benchsane/check.py"]
+files = ["src/benchsane/stats.py", "src/benchsane/bench.py", "src/benchsane/suites.py", "src/benchsane/check.py", "src/benchsane/runrecord.py"]
 strict = true
 follow_imports = "silent"
 

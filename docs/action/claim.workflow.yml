@@ -1,5 +1,6 @@
 # Copy to .github/workflows/benchsane-claim.yml. It checks the speed claim in each PR's description
 # by running your benchmark on the PR's base and head commits on a Linux runner.
+# Use pull_request, not pull_request_target: the PR's code runs here, so it must not see secrets or a write token.
 name: benchsane claim check
 on:
   pull_request:
@@ -10,7 +11,7 @@ jobs:
   claim:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # both the base and head commits must be available
       - uses: RyanJHamby/benchsane@main

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Randomized, interleaved A/B runner with fresh processes. Executes only what you ask it to."""
 from __future__ import annotations
 

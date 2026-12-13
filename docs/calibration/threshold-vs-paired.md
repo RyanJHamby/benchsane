@@ -5,8 +5,9 @@ calibration workflow run [48699042389](https://github.com/RyanJHamby/benchsane/a
 (Dec 2026). That run had 29 jobs on three runner labels, each job doing 100 A/A trials plus planted slowdowns of a
 CPU-bound ~100 ms loop, at 30 interleaved base/head runs per trial.
 
-Reproduce: download that run's artifacts into a directory, then run
-`python scripts/threshold_vs_paired.py DIR`. The full output is at the bottom of this page.
+Reproduce: `bash scripts/reproduce.sh` downloads that run's artifacts, checks their digest against
+[numbers.json](../numbers.json), reruns this analysis and the METHODOLOGY table, and confirms every published number. Or download the
+artifacts yourself and run `python scripts/threshold_vs_paired.py DIR`. The full output is at the bottom of this page.
 
 ## What was compared
 

@@ -1,0 +1,139 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/RyanJHamby/benchsane/main/src/benchsane/schemas/run.schema.json",
+ "title": "benchsane run manifest (benchsane.run/v1)",
+ "description": "manifest.json in a bench --out directory. run_id is the sha256 of this object in RFC 8785 canonical JSON with run_id left out. `benchsane verify DIR` checks it.",
+ "type": "object",
+ "required": ["schema", "tool", "created_at", "run_id", "benchsane", "ci", "code", "suite", "argv", "host", "env", "execution", "files"],
+ "properties": {
+  "schema": {"const": "benchsane.run/v1"},
+  "tool": {"type": "string"},
+  "created_at": {"type": "string"},
+  "run_id": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "benchsane": {
+   "type": "object",
+   "required": ["version", "package_sha256"],
+   "properties": {
+    "version": {"type": "string"},
+    "package_sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    }
+   }
+  },
+  "ci": {
+   "type": "object",
+   "description": "CI job identity by provider (github, gitlab, jenkins, forgejo); empty outside CI",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": {"type": "string"}
+   }
+  },
+  "code": {
+   "type": "object",
+   "required": ["base", "head"],
+   "additionalProperties": {
+    "type": "object",
+    "required": ["commit", "tree", "lockfiles"],
+    "properties": {
+     "commit": {"type": "string"},
+     "tree": {"type": "string"},
+     "lockfiles": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      }
+     }
+    }
+   }
+  },
+  "suite": {"type": "object"},
+  "argv": {
+   "type": "array",
+   "items": {"type": "string"}
+  },
+  "host": {
+   "type": "object",
+   "properties": {
+    "cgroup": {"type": "object"},
+    "smt": {
+     "type": ["string", "null"]
+    },
+    "dmi_product": {
+     "type": ["string", "null"]
+    },
+    "python": {"type": "string"}
+   }
+  },
+  "env": {
+   "type": "object",
+   "required": ["clear", "sha256", "names_only"],
+   "properties": {
+    "clear": {
+     "type": "object",
+     "additionalProperties": {"type": "string"},
+     "description": "allowlisted variables that change what is measured, in clear"
+    },
+    "sha256": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "description": "every other variable: name and sha256 of its value"
+    },
+    "names_only": {
+     "type": "array",
+     "items": {"type": "string"},
+     "description": "names that look like credentials; values not recorded in any form"
+    }
+   }
+  },
+  "execution": {
+   "type": "object",
+   "required": ["parser", "runs"],
+   "properties": {
+    "parser": {
+     "type": "object",
+     "required": ["tool", "version"]
+    },
+    "runs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": ["phase", "block", "side", "started_at", "monotonic_start", "monotonic_end", "exit_code", "output_sha256"],
+      "properties": {
+       "phase": {
+        "enum": ["warmup", "measure"]
+       },
+       "block": {"type": "integer", "minimum": 0},
+       "side": {
+        "enum": ["base", "head"]
+       },
+       "started_at": {"type": "string"},
+       "monotonic_start": {"type": "number"},
+       "monotonic_end": {"type": "number"},
+       "exit_code": {"type": "integer"},
+       "output_sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       }
+      }
+     }
+    }
+   }
+  },
+  "files": {
+   "type": "object",
+   "description": "sha256 of bench.json and every raw output blob",
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^[0-9a-f]{64}$"
+   }
+  }
+ }
+}
