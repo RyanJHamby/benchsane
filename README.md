@@ -115,7 +115,9 @@ benchsane evidence verify pr-body.md --samples bench/runs/2026-11-03-new/samples
 
 ## Connect an agent
 
-benchsane gives coding agents a Skill (how to measure, when not to quote a number) and a read-only MCP server with six tools: `kb_search`, `kb_get`, `doctor`, `capture_env`, `compare`, `verify_evidence`. None can run a command or change the system.
+benchsane gives coding agents a Skill (how to measure, when not to quote a number) and a read-only MCP server with seven tools: `kb_search`, `kb_get`, `doctor`, `capture_env`, `compare`, `verify_evidence`, `ci_recipe`. None can run a command or change the system.
+
+**Ask your agent to add a regression check.** With the Skill or plugin installed, "add benchmark regression checks to CI" makes the agent run `benchsane init-ci`, which detects the harness (criterion, `go test -bench`, pytest-benchmark, benchmark.js, Google Benchmark, JMH, BenchmarkDotNet) and writes `.github/workflows/benchsane.yml`. Without an agent, run it yourself: `uvx benchsane init-ci --write`.
 
 The MCP server starts through `uvx`, so it needs [uv](https://docs.astral.sh/uv/getting-started/installation/) on the PATH (or install `benchsane[mcp]` with pip and use the `benchsane-mcp` command). The tools are marked read-only, so clients that honour MCP annotations can run them without a prompt.
 
@@ -157,6 +159,8 @@ MCP Registry name: `dev.ryanjhamby/benchsane`.
 
 ## In CI
 
+**Start from your project:** `uvx benchsane init-ci` prints a workflow for the benchmark harness it finds (`--write` saves it, `--ci gitlab` gives the GitLab include). It reads manifest files only and marks anything it can't infer with `TODO`.
+
 **Benchmark suites** (the mode above). Options: `setup` (e.g. a build, run once per commit), `runs`, `max-minutes`, `fail-on-regression` (or `fail-on-alert`), `min-effect`, and `aa: "true"` to measure the suite against itself. Outputs: `slower`, `faster`, `report`, `json`. Full workflow: [docs/action/bench.workflow.yml](https://github.com/RyanJHamby/benchsane/blob/main/docs/action/bench.workflow.yml). Run time is about two suite runs per round, plus one warm-up round: 22 suite runs for a one-benchmark suite, up to 34 for a suite of 26 to 102 benchmarks. Cap it with `max-minutes`, run a subset of benchmarks, or run on a label or nightly. [MIGRATING.md](https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md) explains how many rounds and why.
 
 **Speed claims in PR descriptions.** `mode: claim` runs a command on the PR's base and head and judges the claim. See [docs/action/claim.workflow.yml](https://github.com/RyanJHamby/benchsane/blob/main/docs/action/claim.workflow.yml) and [docs/CHECK.md](https://github.com/RyanJHamby/benchsane/blob/main/docs/CHECK.md). Run both modes on `pull_request`, never `pull_request_target`: they execute the PR's code ([SECURITY.md](https://github.com/RyanJHamby/benchsane/blob/main/SECURITY.md)). Linux and macOS runners only; the Action stops with an error on Windows.
@@ -193,6 +197,7 @@ See [docs/USING-AT-WORK.md](https://github.com/RyanJHamby/benchsane/blob/main/do
 
 ## Docs
 
+- [FAQ](https://github.com/RyanJHamby/benchsane/blob/main/docs/FAQ.md): the questions people ask about benchmark regressions in CI
 - [Methodology](https://github.com/RyanJHamby/benchsane/blob/main/docs/METHODOLOGY.md): exactly how verdicts are computed, the assumptions and the limits
 - [Coming from github-action-benchmark](https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md)
 - [CI beyond GitHub](https://github.com/RyanJHamby/benchsane/blob/main/docs/CI.md): GitLab component, Jenkins, Forgejo, air-gapped
