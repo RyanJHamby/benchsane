@@ -5,10 +5,10 @@ branding:
   color: orange
 inputs:
   mode:
-    description: "auto (bench when tool is set, else compare), bench (run your suite on base and head), compare (two result files) or claim (check the PR's speed claim)"
+    description: "auto (bench when tool is set, else compare), bench (run your suite on base and head), compare (two result files), claim (check the PR's speed claim) or comment (post a report as one sticky PR comment, from a job that doesn't run PR code)"
     default: auto
   tool:
-    description: "bench mode: output format, same names as github-action-benchmark (cargo, go, benchmarkjs, pytest, googlecpp, catch2, customSmallerIsBetter, customBiggerIsBetter)"
+    description: "bench mode: output format: every github-action-benchmark name (cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, benchmarkluau, customSmallerIsBetter, customBiggerIsBetter), or hyperfine, pyperf, bmf, junit, csv. See docs/INPUT-FORMATS.md"
     default: ""
   output-file-path:
     description: "bench mode: file your benchmark command writes, relative to the repository root"
@@ -64,6 +64,18 @@ inputs:
   fail-on-verdict-against:
     description: "claim mode: fail the job when the verdict is smaller-than-claimed, not-supported or contradicted"
     default: "false"
+  report-file:
+    description: "comment mode: the report to post (bench or claim mode's report output, passed between jobs as an artifact)"
+    default: ""
+  comment-key:
+    description: "comment mode: one comment per key per PR, so jobs in a matrix can each keep their own (pass the matrix value)"
+    default: "benchsane"
+  comment-author:
+    description: "comment mode: the login whose comment gets updated; github-actions[bot] for the default token, or the account that owns github-token"
+    default: "github-actions[bot]"
+  github-token:
+    description: "comment mode: token that posts the comment (needs pull-requests: write)"
+    default: ${{ github.token }}
 outputs:
   parity:
     description: "bench mode with margin: within (the whole suite is shown within the margin) or not-shown; empty without margin"
@@ -83,6 +95,9 @@ outputs:
   report:
     description: "bench and claim modes: path to the Markdown report, for posting as a comment"
     value: ${{ steps.bench.outputs.report || steps.claim.outputs.report }}
+  comment-url:
+    description: "comment mode: URL of the PR comment that was created or updated; empty when it was skipped"
+    value: ${{ steps.comment.outputs.comment-url }}
 runs:
   using: composite
   steps:
@@ -221,3 +236,16 @@ runs:
         cat "$report" >> "$GITHUB_STEP_SUMMARY"
         cat "$report"
         exit "$rc"
+    # comment mode runs in its own job, which never runs the PR's code: the job that does (bench, claim) keeps a
+    # read-only token. The token reaches the script only through the environment, and the script never prints it.
+    - if: inputs.mode == 'comment'
+      id: comment
+      shell: bash
+      env:
+        BENCHSANE_GITHUB_TOKEN: ${{ inputs.github-token }}
+        REPORT: ${{ inputs.report-file }}
+        KEY: ${{ inputs.comment-key }}
+        AUTHOR: ${{ inputs.comment-author }}
+      run: |
+        if [ -z "$REPORT" ]; then echo "::error::comment mode needs report-file (bench or claim mode's report output)"; exit 2; fi
+        python3 "$GITHUB_ACTION_PATH/action/pr_comment.py" --report "$REPORT" --key "$KEY" --author "$AUTHOR"

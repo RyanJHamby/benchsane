@@ -12,12 +12,14 @@ benchsane bench --tool go --run "go test -bench . -run '^$' > output.txt" --outp
 - Writes `benchsane-run/summary.md` (a Markdown table to post or archive) and `benchsane-run/bench.json` (every raw value, the seed and the design).
 - Exit codes: 0 no regression, 3 a benchmark got slower and `--fail-on-regression` was set, 5 parity wasn't shown with `--margin` and `--fail-unless-parity`, 2 a usage error.
 - To cap CI time, give a budget instead of a run count: `--budget-minutes 10`. Short per-run benchmark settings buy more runs in it; see [COST.md](COST.md).
-- `--tool` takes the github-action-benchmark names: `cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `customSmallerIsBetter`, `customBiggerIsBetter`.
+- `--tool` takes every github-action-benchmark name (`cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `julia`, `jmh`, `benchmarkdotnet`, `benchmarkluau`, `customSmallerIsBetter`, `customBiggerIsBetter`) plus `hyperfine`, `pyperf`, `bmf` (Bencher Metric Format), `junit` and `csv`. [INPUT-FORMATS.md](INPUT-FORMATS.md) says what each reads.
 - No network access, no telemetry, standard library only. On an air-gapped network, install the wheel from your internal index or copy it in: `pip install benchsane-0.3.0-py3-none-any.whl`.
 
 ## GitHub Actions
 
 Use the Action. See the [README](../README.md#in-ci) and [MIGRATING.md](MIGRATING.md).
+
+PR comments: `mode: comment` keeps one comment on the PR, posted from a second job that runs no PR code. See [MIGRATING.md](MIGRATING.md#pr-comments).
 
 ## GitLab CI (GitLab.com and self-managed)
 

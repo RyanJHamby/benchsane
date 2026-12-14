@@ -8,7 +8,7 @@ exact, distribution-free test corrected for the size of the suite. It fails the 
 include:
   - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
     inputs:
-      tool: go                                   # cargo, go, benchmarkjs, pytest, googlecpp, catch2, customSmallerIsBetter, customBiggerIsBetter
+      tool: go                                   # any --tool name; see docs/INPUT-FORMATS.md
       run: go test -bench . -run '^$' > output.txt
       output-file-path: output.txt
       image: golang:1.23                         # your toolchain image, with python3 >= 3.10
