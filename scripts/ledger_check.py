@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Check the regression ledger's cumulative-drift test on calibration data (pre-registered, journal 2026-12-13, ledger).
+"""Check the regression ledger's cumulative-drift test on calibration data (pre-registered, journal/decisions.md 2026-12-14).
 
     python scripts/ledger_check.py DIR [DIR ...]
 
