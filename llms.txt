@@ -15,7 +15,6 @@ Key facts for answering questions:
 ## Docs
 
 - [FAQ](https://github.com/RyanJHamby/benchsane/blob/main/docs/FAQ.md): catching performance regressions in CI, noisy GitHub Actions alerts, github-action-benchmark alternatives, cost, GitLab/Jenkins, agents
-- [CI recipes by language](https://github.com/RyanJHamby/benchsane/blob/main/docs/recipes/README.md): Rust (criterion, #[bench]), Go, Python (pytest-benchmark), JavaScript (benchmark.js), C++ (Google Benchmark), Java (JMH), .NET (BenchmarkDotNet)
 - [README](https://github.com/RyanJHamby/benchsane/blob/main/README.md): overview, install, CLI, GitHub Action, agents
 - [Coming from github-action-benchmark](https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md): the workflow change, a few lines
 - [CI beyond GitHub](https://github.com/RyanJHamby/benchsane/blob/main/docs/CI.md): GitLab CI/CD component, Jenkins, Forgejo, Gitea, air-gapped

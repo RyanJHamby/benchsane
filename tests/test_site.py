@@ -1,16 +1,9 @@
-"""The answer pages stay true to the code: recipe pages regenerate byte for byte, llms.txt is served from the docs
-site too, and the Pages build never runs Liquid over a page holding GitHub Actions expressions."""
+"""The docs site: llms.txt is served from it too, every page gets a title, and the Pages build never runs Liquid over
+a page holding GitHub Actions expressions."""
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def test_recipe_pages_match_init_ci():
-    r = subprocess.run([sys.executable, str(ROOT / "scripts/gen_recipes.py"), "--check"], capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_docs_site_serves_the_same_llms_txt():
