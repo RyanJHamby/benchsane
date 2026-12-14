@@ -12,7 +12,7 @@ A slowdown is flagged when the one-sided test of D <= 0 rejects at alpha; a budg
 test of D <= log(1 + B) rejects at alpha, with Holm's correction across benchmarks. A single entry can't do this: a
 0.5% change sits inside one run's noise. Fifty of them add up to 28% while the noise grows only with sqrt(K).
 
-The method is pre-registered in journal/decisions.md (2026-12-13, ledger) and checked on runner data by
+The method is pre-registered in journal/decisions.md (2026-12-14, pre-registration of the ledger test) and checked on runner data by
 scripts/ledger_check.py before any number from it is published.
 """
 from __future__ import annotations
