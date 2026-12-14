@@ -588,7 +588,9 @@ def parser():
     bn.add_argument("--max-minutes", type=float, help="stop starting new blocks after this long (at least 6 blocks always run)")
     bn.add_argument("--aa", action="store_true", help="run base against itself to see how noisy the suite is")
     bn.add_argument("--alpha", type=float, default=0.05, help="family-wise false-alarm rate across the suite (default 0.05)")
-    bn.add_argument("--min-effect", type=float, default=0.01, help="changes smaller than this fraction count as no real change")
+    bn.add_argument("--min-effect", type=float, default=bench_mod.BENCH_MIN_EFFECT,
+                    help="changes smaller than this fraction count as no real change (default 0.03: separate builds and "
+                         "code layout move compiled suites by 1-3%% with no relevant code change)")
     bn.add_argument("--seed", type=int, help="random seed for the run order; recorded in the output, so a run can be repeated exactly")
     bn.add_argument("--timeout", type=float, default=3600, help="stop any single suite run after this many seconds and abort (default 3600; 0 for no limit)")
     bn.add_argument("--cpus", help="pin the suite to these CPUs, e.g. 2-5 or 0,2,4 (Linux); on hybrid CPUs, the performance cores")

@@ -201,6 +201,17 @@ def test_cli_calibrate_on_own_suite(repo, tmp_path, capsys, monkeypatch):
     assert cli.main(["calibrate", "--tool", "go"]) == 2
 
 
+def test_bench_default_min_effect_is_three_percent(repo, tmp_path, monkeypatch):
+    """Field test on real suites: separate builds moved compiled benchmarks by 1-3.4% with no relevant change, so
+    bench reports changes from 3% by default. compare and ab keep 1%."""
+    assert bench.BENCH_MIN_EFFECT == 0.03
+    r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=6, seed=1, repo=str(repo))
+    assert r["design"]["min_effect"] == 0.03
+    monkeypatch.chdir(repo)
+    args = cli.parser().parse_args(["bench", "--tool", "go", "--run", "x", "--output", "out.txt", "--base", "base"])
+    assert args.min_effect == 0.03
+
+
 def test_render_change_matches_interval_for_bigger_is_better():
     """Field test: a benchmark.js suite showed `-27.3%` next to an interval of `-23.7% to -21.2%`. The change was
     the time ratio with its sign flipped; it is now the ops/sec change, on the interval's scale."""

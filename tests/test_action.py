@@ -126,6 +126,12 @@ def test_bench_step_reports_per_benchmark_verdicts(tmp_path):
     assert Path(outputs["report"]).read_text() == summary
 
 
+def test_bench_step_leaves_min_effect_to_bench_when_empty(tmp_path):
+    p, outputs, _ = run_bench_step(tmp_path, MIN_EFFECT="")
+    assert p.returncode == 0, p.stderr
+    assert json.loads(Path(outputs["json"]).read_text())["design"]["min_effect"] == 0.03
+
+
 def test_bench_step_fails_on_regression_when_asked(tmp_path):
     p, outputs, _ = run_bench_step(tmp_path, FAIL="true")
     assert p.returncode == 3 and outputs["slower"] == "1"

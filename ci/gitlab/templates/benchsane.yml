@@ -31,8 +31,8 @@ spec:
       description: "Randomized blocks per side (empty picks 10 or more by suite size)"
       default: ""
     min-effect:
-      description: "Smallest change that counts, as a fraction"
-      default: "0.01"
+      description: "Smallest change that counts, as a fraction (separate builds move compiled suites by 1-3%)"
+      default: "0.03"
     fail-on-regression:
       description: "Fail the job if any benchmark is slower"
       type: boolean

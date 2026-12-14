@@ -22,7 +22,7 @@ include:
 | `image` | `python:3.12` | Job image: your toolchain plus python3 >= 3.10 |
 | `setup` | | Command run once per ref before measuring, such as a build |
 | `runs` | 10 or more by suite size | Randomized blocks per side |
-| `min-effect` | `0.01` | Smallest change that counts |
+| `min-effect` | `0.03` | Smallest change that counts |
 | `fail-on-regression` | `true` | Fail the job if any benchmark is slower |
 | `stage`, `job-name` | `test`, `benchsane` | Where the job goes |
 | `install` | shallow clone of the release tag, run with `python3 -m benchsane` (no pip, so PEP 668 images work) | Point at a mirror of the repository, or `pip install --index-url ... benchsane==<version>` |

@@ -41,6 +41,12 @@ SCHEMA_BENCH = "benchsane.bench/v1"
 BUDGET_MAX_BLOCKS = 200  # cap for --budget-minutes without --runs: past this, the noise floor, not n, limits what is caught
 
 
+# Default smallest change `bench` reports. Field-tested on real suites (2026-12-13): separate worktree builds and code
+# layout moved compiled benchmarks by 1-3.4% with no relevant code change (an A/A on one commit flagged +1.4%), and
+# every planted slowdown of 7% or more was still caught. compare and ab keep 1%: they time one binary or command.
+BENCH_MIN_EFFECT = 0.03
+
+
 def sign_p(logs: Sequence[float]) -> float:
     """Two-sided exact sign-test p-value for median 0. Zero differences are dropped."""
     pos = sum(x > 0 for x in logs)
@@ -271,7 +277,7 @@ def _run_suite(cmd: str, cwd: str, output: str, tool: str, timeout: float | None
 
 def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", runs: int | None = None, setup: str | None = None,
               warmup: int = 1, max_minutes: float | None = None, aa: bool = False, seed: int | None = None,
-              alpha: float = 0.05, min_effect: float = 0.01, repo: str = ".",
+              alpha: float = 0.05, min_effect: float = BENCH_MIN_EFFECT, repo: str = ".",
               progress: Callable[[int, int], None] | None = None, cpus: set[int] | None = None,
               timeout: float | None = 3600, _pinned: list[int] | None = None,
               log: list[dict[str, Any]] | None = None, margin: float | None = None,

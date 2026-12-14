@@ -52,7 +52,7 @@ round. Set the trigger to `pull_request`. A full example is in [action/bench.wor
 | `output-file-path` | `output-file-path` | Relative to the repository root. |
 | (a `run:` step before the action) | `run` | Must write `output-file-path`. |
 | `fail-on-alert` | `fail-on-alert` or `fail-on-regression` | Fails the job if any benchmark is reliably slower by at least `min-effect`. |
-| `alert-threshold`, `fail-threshold` | `min-effect` (default 0.01) | Not a noise guard: a change smaller than this counts as no real change even when it's consistent. Noise is handled by the paired runs. |
+| `alert-threshold`, `fail-threshold` | `min-effect` (default 0.03 in bench mode) | Not a noise guard: a change smaller than this counts as no real change even when it's consistent. Noise is handled by the paired runs. |
 | `comment-on-alert`, `comment-always`, `github-token` | `mode: comment` in a second job; see "PR comments" below | The job that runs PR code never needs a write token. |
 | `summary-always` | always on | The verdict table goes to the job summary. |
 | `external-data-json-path`, `auto-push`, `gh-pages-branch` | none | No stored history is needed, because both sides are measured in the same job. You can keep github-action-benchmark on `push` to main for its charts. |
