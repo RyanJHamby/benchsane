@@ -217,3 +217,11 @@ Committed before the calibration run that checks it is dispatched. Exploratory w
 - **Caveats stated in advance:** chains resample 1000 trials per label, so cell rates aren't independent draws; the script also prints disjoint-chain counts. The workload is benchsane's Python loop, not a real suite; real-suite A/A chains are a separate check.
 - **If a bar fails:** no ledger number is published, and the failure and its cause are recorded here before any change to the method.
 - **Dispatched:** run [49289597850](https://github.com/RyanJHamby/benchsane/actions/runs/49289597850) at 2026-12-14T12:47:06Z on `main` at d01170b, after the entry above was pushed (0df6dbe, 12:46 UTC). No artifact will be downloaded before scoring with the frozen script.
+
+## 2026-12-14 (result: the ledger's pre-registered check failed)
+
+- Scored run [49289597850](https://github.com/RyanJHamby/benchsane/actions/runs/49289597850) (finished 15:48:49Z, all 30 jobs) with `scripts/ledger_check.py` unmodified. Dataset digest `dc2eb471…41014`. **Bars: FAIL.** A/A "slower" was 5.1–5.7% in 4 of 18 Linux cells (arm n=10 K=50, arm n=16 K=10 and K=50, ubuntu-latest n=10 K=50), and "over budget" at the boundary was 5.2–5.7% in 3 of those cells (5 cell-budget pairs). Details: docs/calibration/ledger-49289597850.md.
+- Per the pre-registration, no ledger rate is published and the method stays frozen.
+- Cause, found afterwards (exploratory): the bootstrap SE is conservative (spread ratio 0.80–0.93), but the Linux A/A pools have a mean of +0.06% to +0.13% per change (z up to +1.7). A sum over K changes grows that by K while its noise grows by √K. Subtracting each pool's mean (diagnosis only) brings every cell to 4.0% or below.
+- Next: a cumulative gate needs a per-change tolerance or a measured A/A control before it can claim 5%. That is a new pre-registration and a new run, not a tweak to this one.
+

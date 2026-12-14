@@ -1,0 +1,67 @@
+dataset digest dc2eb47140f29ba39d5d2eadd1e78998af11b00f112298639315bcfad3141014
+
+macos-latest      n=10 K=10  false alarms   3.6% [3.1, 4.3]  disjoint 1/100 | at budget 2%: over   3.6% [3.0, 4.2] | at budget 5%: over   3.5% [2.9, 4.1] | +0.2%/change caught   4.9% | +0.5%/change caught   7.1%
+macos-latest      n=10 K=20  false alarms   3.7% [3.1, 4.3]  disjoint 0/50 | at budget 2%: over   3.3% [2.8, 3.9] | at budget 5%: over   3.5% [2.9, 4.1] | +0.2%/change caught   4.5% | +0.5%/change caught   9.7%
+macos-latest      n=10 K=50  false alarms   3.5% [3.0, 4.1]  disjoint 0/20 | at budget 2%: over   3.0% [2.5, 3.6] | at budget 5%: over   3.0% [2.5, 3.6] | +0.2%/change caught   6.5% | +0.5%/change caught  17.3%
+macos-latest      n=10 K=10  chains of real planted 1% trials: caught   9.7% [8.8, 10.6]
+macos-latest      n=10 K=20  chains of real planted 1% trials: caught  13.6% [12.5, 14.7]
+macos-latest      n=10 K=50  chains of real planted 1% trials: caught  26.4% [25.0, 27.8]
+macos-latest      n=16 K=10  false alarms   2.8% [2.3, 3.4]  disjoint 2/100 | at budget 2%: over   3.7% [3.2, 4.4] | at budget 5%: over   3.4% [2.8, 4.0] | +0.2%/change caught   4.9% | +0.5%/change caught   9.8%
+macos-latest      n=16 K=20  false alarms   3.2% [2.7, 3.8]  disjoint 1/50 | at budget 2%: over   2.8% [2.3, 3.3] | at budget 5%: over   3.1% [2.6, 3.7] | +0.2%/change caught   5.7% | +0.5%/change caught  11.4%
+macos-latest      n=16 K=50  false alarms   2.3% [1.9, 2.8]  disjoint 1/20 | at budget 2%: over   3.0% [2.5, 3.5] | at budget 5%: over   2.8% [2.3, 3.4] | +0.2%/change caught   6.6% | +0.5%/change caught  22.1%
+macos-latest      n=16 K=10  chains of real planted 1% trials: caught  15.8% [14.7, 17.0]
+macos-latest      n=16 K=20  chains of real planted 1% trials: caught  23.8% [22.5, 25.2]
+macos-latest      n=16 K=50  chains of real planted 1% trials: caught  43.7% [42.2, 45.3]
+macos-latest      n=30 K=10  false alarms   2.8% [2.3, 3.4]  disjoint 1/100 | at budget 2%: over   2.6% [2.2, 3.2] | at budget 5%: over   2.9% [2.4, 3.5] | +0.2%/change caught   5.4% | +0.5%/change caught  12.2%
+macos-latest      n=30 K=20  false alarms   2.4% [1.9, 2.9]  disjoint 2/50 | at budget 2%: over   2.2% [1.8, 2.8] | at budget 5%: over   2.8% [2.3, 3.3] | +0.2%/change caught   5.6% | +0.5%/change caught  17.6%
+macos-latest      n=30 K=50  false alarms   1.9% [1.5, 2.3]  disjoint 1/20 | at budget 2%: over   1.5% [1.1, 1.9] | at budget 5%: over   1.8% [1.4, 2.3] | +0.2%/change caught   6.2% | +0.5%/change caught  31.2%
+macos-latest      n=30 K=10  chains of real planted 1% trials: caught  23.0% [21.7, 24.3]
+macos-latest      n=30 K=20  chains of real planted 1% trials: caught  33.9% [32.4, 35.4]
+macos-latest      n=30 K=50  chains of real planted 1% trials: caught  62.0% [60.4, 63.5]
+ubuntu-24.04-arm  n=10 K=10  false alarms   3.7% [3.1, 4.3]  disjoint 3/100 | at budget 2%: over   4.0% [3.4, 4.6] | at budget 5%: over   3.6% [3.1, 4.3] | +0.2%/change caught   7.4% | +0.5%/change caught  17.0%
+ubuntu-24.04-arm  n=10 K=20  false alarms   4.4% [3.8, 5.1]  disjoint 1/50 | at budget 2%: over   4.2% [3.6, 4.8] | at budget 5%: over   4.7% [4.1, 5.4] | +0.2%/change caught  10.2% | +0.5%/change caught  27.6%
+ubuntu-24.04-arm  n=10 K=50  false alarms   5.3% [4.6, 6.1]  disjoint 2/20 | at budget 2%: over   5.5% [4.8, 6.3] | at budget 5%: over   5.5% [4.8, 6.3] | +0.2%/change caught  18.2% | +0.5%/change caught  58.3%
+ubuntu-24.04-arm  n=10 K=10  chains of real planted 1% trials: caught  30.9% [29.4, 32.3]
+ubuntu-24.04-arm  n=10 K=20  chains of real planted 1% trials: caught  54.4% [52.8, 55.9]
+ubuntu-24.04-arm  n=10 K=50  chains of real planted 1% trials: caught  90.5% [89.5, 91.3]
+ubuntu-24.04-arm  n=16 K=10  false alarms   5.2% [4.6, 6.0]  disjoint 6/100 | at budget 2%: over   4.8% [4.1, 5.5] | at budget 5%: over   4.6% [4.0, 5.3] | +0.2%/change caught  10.1% | +0.5%/change caught  23.9%
+ubuntu-24.04-arm  n=16 K=20  false alarms   4.9% [4.3, 5.6]  disjoint 3/50 | at budget 2%: over   4.7% [4.1, 5.4] | at budget 5%: over   4.6% [4.0, 5.3] | +0.2%/change caught  14.0% | +0.5%/change caught  39.1%
+ubuntu-24.04-arm  n=16 K=50  false alarms   5.7% [5.0, 6.4]  disjoint 1/20 | at budget 2%: over   5.4% [4.7, 6.2] | at budget 5%: over   5.7% [5.0, 6.5] | +0.2%/change caught  24.6% | +0.5%/change caught  72.9%
+ubuntu-24.04-arm  n=16 K=10  chains of real planted 1% trials: caught  52.8% [51.2, 54.3]
+ubuntu-24.04-arm  n=16 K=20  chains of real planted 1% trials: caught  79.5% [78.3, 80.8]
+ubuntu-24.04-arm  n=16 K=50  chains of real planted 1% trials: caught  99.4% [99.1, 99.6]
+ubuntu-24.04-arm  n=30 K=10  false alarms   4.0% [3.4, 4.6]  disjoint 0/100 | at budget 2%: over   3.8% [3.2, 4.4] | at budget 5%: over   3.9% [3.3, 4.5] | +0.2%/change caught  10.9% | +0.5%/change caught  37.0%
+ubuntu-24.04-arm  n=30 K=20  false alarms   3.7% [3.2, 4.4]  disjoint 0/50 | at budget 2%: over   3.6% [3.0, 4.2] | at budget 5%: over   3.7% [3.2, 4.4] | +0.2%/change caught  17.0% | +0.5%/change caught  61.1%
+ubuntu-24.04-arm  n=30 K=50  false alarms   3.3% [2.7, 3.9]  disjoint 0/20 | at budget 2%: over   3.8% [3.2, 4.4] | at budget 5%: over   3.4% [2.8, 4.0] | +0.2%/change caught  32.6% | +0.5%/change caught  93.3%
+ubuntu-24.04-arm  n=30 K=10  chains of real planted 1% trials: caught  76.6% [75.3, 77.9]
+ubuntu-24.04-arm  n=30 K=20  chains of real planted 1% trials: caught  96.5% [95.9, 97.0]
+ubuntu-24.04-arm  n=30 K=50  chains of real planted 1% trials: caught 100.0% [99.9, 100.0]
+ubuntu-latest     n=10 K=10  false alarms   4.3% [3.7, 5.0]  disjoint 1/100 | at budget 2%: over   5.0% [4.3, 5.7] | at budget 5%: over   4.4% [3.8, 5.1] | +0.2%/change caught   6.5% | +0.5%/change caught  10.7%
+ubuntu-latest     n=10 K=20  false alarms   4.7% [4.1, 5.4]  disjoint 3/50 | at budget 2%: over   5.0% [4.3, 5.7] | at budget 5%: over   4.6% [4.0, 5.3] | +0.2%/change caught   8.1% | +0.5%/change caught  17.6%
+ubuntu-latest     n=10 K=50  false alarms   5.1% [4.4, 5.8]  disjoint 0/20 | at budget 2%: over   5.2% [4.6, 6.0] | at budget 5%: over   4.9% [4.3, 5.6] | +0.2%/change caught  11.8% | +0.5%/change caught  33.8%
+ubuntu-latest     n=10 K=10  chains of real planted 1% trials: caught  17.7% [16.5, 18.9]
+ubuntu-latest     n=10 K=20  chains of real planted 1% trials: caught  29.0% [27.6, 30.5]
+ubuntu-latest     n=10 K=50  chains of real planted 1% trials: caught  60.5% [58.9, 62.0]
+ubuntu-latest     n=16 K=10  false alarms   2.9% [2.4, 3.4]  disjoint 2/100 | at budget 2%: over   3.0% [2.5, 3.6] | at budget 5%: over   2.5% [2.0, 3.0] | +0.2%/change caught   5.0% | +0.5%/change caught  13.2%
+ubuntu-latest     n=16 K=20  false alarms   2.7% [2.2, 3.3]  disjoint 0/50 | at budget 2%: over   2.4% [1.9, 2.9] | at budget 5%: over   2.7% [2.2, 3.2] | +0.2%/change caught   7.5% | +0.5%/change caught  21.7%
+ubuntu-latest     n=16 K=50  false alarms   3.4% [2.8, 4.0]  disjoint 0/20 | at budget 2%: over   2.9% [2.4, 3.5] | at budget 5%: over   3.0% [2.5, 3.6] | +0.2%/change caught  12.8% | +0.5%/change caught  46.3%
+ubuntu-latest     n=16 K=10  chains of real planted 1% trials: caught  27.1% [25.7, 28.5]
+ubuntu-latest     n=16 K=20  chains of real planted 1% trials: caught  47.0% [45.4, 48.5]
+ubuntu-latest     n=16 K=50  chains of real planted 1% trials: caught  86.5% [85.4, 87.5]
+ubuntu-latest     n=30 K=10  false alarms   2.1% [1.6, 2.5]  disjoint 4/100 | at budget 2%: over   2.1% [1.7, 2.6] | at budget 5%: over   2.6% [2.2, 3.2] | +0.2%/change caught   6.1% | +0.5%/change caught  19.1%
+ubuntu-latest     n=30 K=20  false alarms   2.1% [1.6, 2.5]  disjoint 2/50 | at budget 2%: over   1.8% [1.4, 2.2] | at budget 5%: over   1.9% [1.5, 2.4] | +0.2%/change caught   7.4% | +0.5%/change caught  30.9%
+ubuntu-latest     n=30 K=50  false alarms   1.4% [1.0, 1.8]  disjoint 1/20 | at budget 2%: over   1.5% [1.1, 1.9] | at budget 5%: over   1.6% [1.2, 2.0] | +0.2%/change caught  10.9% | +0.5%/change caught  57.4%
+ubuntu-latest     n=30 K=10  chains of real planted 1% trials: caught  48.3% [46.7, 49.9]
+ubuntu-latest     n=30 K=20  chains of real planted 1% trials: caught  78.0% [76.7, 79.3]
+ubuntu-latest     n=30 K=50  chains of real planted 1% trials: caught  99.2% [98.9, 99.5]
+
+bars: FAIL
+  FAIL ubuntu-24.04-arm  n=10 K=50  false alarms   5.3% [4.6, 6.1]  disjoint 2/20
+  FAIL ubuntu-24.04-arm n=10 K=50 budget 0.02: 0.055
+  FAIL ubuntu-24.04-arm n=10 K=50 budget 0.05: 0.055
+  FAIL ubuntu-24.04-arm  n=16 K=10  false alarms   5.2% [4.6, 6.0]  disjoint 6/100
+  FAIL ubuntu-24.04-arm  n=16 K=50  false alarms   5.7% [5.0, 6.4]  disjoint 1/20
+  FAIL ubuntu-24.04-arm n=16 K=50 budget 0.02: 0.054
+  FAIL ubuntu-24.04-arm n=16 K=50 budget 0.05: 0.057
+  FAIL ubuntu-latest     n=10 K=50  false alarms   5.1% [4.4, 5.8]  disjoint 0/20
+  FAIL ubuntu-latest n=10 K=50 budget 0.02: 0.052
