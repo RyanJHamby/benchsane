@@ -4,6 +4,7 @@
 #   bash scripts/distribute.sh metadata       # GitHub description, topics and homepage (search ranking)
 #   bash scripts/distribute.sh mcp-registry   # official MCP Registry (PulseMCP and others mirror it)
 #   bash scripts/distribute.sh gitlab         # GitLab CI/CD Catalog component at gitlab.com/$GITLAB_NAMESPACE/benchsane
+#   bash scripts/distribute.sh pages          # docs site at ryanjhamby.github.io/benchsane (GitHub Pages from main:/docs)
 #   bash scripts/distribute.sh all
 #
 # Each step is safe to re-run. Needs: gh (all), openssl and mcp-publisher (mcp-registry), glab (gitlab).
@@ -24,9 +25,11 @@ VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/benchsane/__init__.py)"
 metadata() {
   need gh
   say "GitHub repository description, homepage and topics"
+  local home="https://pypi.org/project/benchsane/"
+  gh api "repos/$REPO/pages" >/dev/null 2>&1 && home="https://ryanjhamby.github.io/benchsane/"
   gh api -X PATCH "repos/$REPO" \
     -f description="Benchmark regressions in CI you can trust: runs the PR and its base interleaved on one runner and flags only real changes. Drop-in for github-action-benchmark; GitLab, Jenkins, air-gapped; Skill + MCP for agents." \
-    -f homepage="https://pypi.org/project/benchsane/" >/dev/null
+    -f homepage="$home" >/dev/null
   gh api -X PUT "repos/$REPO/topics" --input - >/dev/null <<'JSON'
 {"names":["benchmark","benchmarking","performance","performance-regression","regression-testing",
  "continuous-benchmarking","github-actions","ci","statistics","python","cli","gitlab-ci","jenkins",
@@ -104,10 +107,36 @@ gitlab() {
   echo "Catalog: https://gitlab.com/explore/catalog/$project"
 }
 
+pages() {
+  need gh
+  local site="https://ryanjhamby.github.io/benchsane/"
+  say "GitHub Pages from main:/docs"
+  if gh api "repos/$REPO/pages" >/dev/null 2>&1; then
+    gh api -X PUT "repos/$REPO/pages" -f "source[branch]=main" -f "source[path]=/docs" >/dev/null
+    echo "Pages already on; source set to main:/docs"
+  else
+    gh api -X POST "repos/$REPO/pages" -f "source[branch]=main" -f "source[path]=/docs" >/dev/null
+    echo "Pages turned on; the first build takes a minute or two"
+  fi
+  for _ in $(seq 30); do
+    status="$(gh api "repos/$REPO/pages" --jq .status 2>/dev/null || true)"
+    [ "$status" = built ] && break
+    sleep 10
+  done
+  echo "build status: ${status:-unknown}"
+  if curl -fsS -o /dev/null "${site}llms.txt"; then
+    gh api -X PATCH "repos/$REPO" -f homepage="$site" >/dev/null
+    echo "Site is up at $site; repository homepage now points there"
+  else
+    echo "Site not reachable yet: rerun this step in a few minutes to point the homepage at it"
+  fi
+}
+
 case "${1:-}" in
   metadata) metadata ;;
   mcp-registry) mcp_registry ;;
   gitlab) gitlab ;;
-  all) metadata; mcp_registry; gitlab ;;
-  *) sed -n '2,10p' "$0"; exit 2 ;;
+  pages) pages ;;
+  all) metadata; pages; mcp_registry; gitlab ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
 esac

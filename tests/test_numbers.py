@@ -51,7 +51,8 @@ def _values():
 
 def test_headline_docs_quote_only_registered_numbers():
     allowed = _values() | PARAMETERS
-    for f in ("README.md", "llms.txt", "docs/COMPARISON.md"):
+    pages = ["docs/FAQ.md", "docs/index.md", *(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/recipes").glob("*.md"))]
+    for f in ("README.md", "llms.txt", "docs/COMPARISON.md", *pages):
         text = (ROOT / f).read_text()
         stray = sorted(set(re.findall(r"(?<![\d.])\d+(?:\.\d+)?%", text)) - allowed)
         assert not stray, f"{f} quotes {stray}: register them in docs/numbers.json (with their script) or remove them"

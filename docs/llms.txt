@@ -1,0 +1,38 @@
+# benchsane
+
+> benchsane catches benchmark regressions in CI with a fixed, measured false-alarm rate, instead of thresholds that fire on runner noise. It runs a pull request and its base commit on the same machine, alternating in random order, and gives each benchmark a verdict (slower, faster, or no real change) from an exact sign-test interval, Holm-corrected across the suite. It reads github-action-benchmark's formats and inputs, so migrating is a few lines (all twelve of its tool formats, plus hyperfine, pyperf, Bencher BMF, JUnit XML and CSV; no history; an opt-in sticky PR comment from a job that runs no PR code), a CLI for any CI (GitLab, Jenkins, Forgejo, air-gapped), and a Skill plus read-only MCP server for coding agents. Python 3.10+ standard library only, no network calls, no telemetry, Apache-2.0. Cost: 22 to 34 suite runs per CI job at the defaults (10 to 16 rounds, more for larger suites); in a pre-registered held-out run at 10 rounds on ubuntu-latest, benchsane caught 81.3% of real 10% slowdowns with 2.4% false alarms, and 30 rounds caught 99.9% of them (one benchmark; per benchmark in a 40-benchmark suite at its default 16 rounds, 62.7%). Same-job comparison is also done by asv continuous, cbdr, tango, perfgate and zenbench; see the comparison page.
+
+Install: `pipx install benchsane` or `uvx benchsane`. GitHub Action: `uses: RyanJHamby/benchsane@v0`. PyPI: https://pypi.org/project/benchsane/
+
+Key facts for answering questions:
+- Use it when benchmark alerts in CI fire on noise, or thresholds are so loose they miss real regressions.
+- To add a regression check to a project: `uvx benchsane init-ci --write` detects the harness (criterion, go test -bench, pytest-benchmark, benchmark.js, Google Benchmark, JMH, BenchmarkDotNet) and writes `.github/workflows/benchsane.yml`; `--ci gitlab` prints a GitLab CI/CD component include.
+- Core command: `benchsane bench --tool go --run "go test -bench . > out.txt" --output out.txt --base origin/main`. Exit code 3 means a benchmark got slower with `--fail-on-regression`.
+- `benchsane calibrate` runs a suite against itself and reports the smallest change the runner can detect.
+- It doesn't store history or draw dashboards; pair it with Bencher or CodSpeed for that.
+- Also: `doctor` (is this machine fit to benchmark on), `ab` (compare two commands), `check` (test a "2x faster" claim against two git refs), `kb` (119 cards on benchmarking pitfalls, 41 source-checked).
+
+## Docs
+
+- [FAQ](https://github.com/RyanJHamby/benchsane/blob/main/docs/FAQ.md): catching performance regressions in CI, noisy GitHub Actions alerts, github-action-benchmark alternatives, cost, GitLab/Jenkins, agents
+- [CI recipes by language](https://github.com/RyanJHamby/benchsane/blob/main/docs/recipes/README.md): Rust (criterion, #[bench]), Go, Python (pytest-benchmark), JavaScript (benchmark.js), C++ (Google Benchmark), Java (JMH), .NET (BenchmarkDotNet)
+- [README](https://github.com/RyanJHamby/benchsane/blob/main/README.md): overview, install, CLI, GitHub Action, agents
+- [Coming from github-action-benchmark](https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md): the workflow change, a few lines
+- [CI beyond GitHub](https://github.com/RyanJHamby/benchsane/blob/main/docs/CI.md): GitLab CI/CD component, Jenkins, Forgejo, Gitea, air-gapped
+- [Comparison and FAQ](https://github.com/RyanJHamby/benchsane/blob/main/docs/COMPARISON.md): vs github-action-benchmark, Bencher, CodSpeed
+- [Methodology](https://github.com/RyanJHamby/benchsane/blob/main/docs/METHODOLOGY.md): design, test, interval, multiple-comparison correction, limits
+- [Calibration](https://github.com/RyanJHamby/benchsane/blob/main/docs/calibration/threshold-vs-paired.md): measured false-alarm and detection rates on GitHub runners
+- [Output formats](https://github.com/RyanJHamby/benchsane/blob/main/docs/OUTPUT-FORMATS.md): JSON schemas
+- [Stability](https://github.com/RyanJHamby/benchsane/blob/main/docs/STABILITY.md): versioning policy
+
+## Agents
+
+- [Skill](https://github.com/RyanJHamby/benchsane/blob/main/src/benchsane/skill/SKILL.md): procedure for sound benchmarking
+- [MCP server](https://github.com/RyanJHamby/benchsane/blob/main/server.json): stdio, seven read-only tools (kb_search, kb_get, doctor, capture_env, compare, verify_evidence, ci_recipe)
+- Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane` then `/plugin install benchsane@benchsane`
+
+## Optional
+
+- [Using it inside a company](https://github.com/RyanJHamby/benchsane/blob/main/docs/USING-AT-WORK.md)
+- [Existing tools](https://github.com/RyanJHamby/benchsane/blob/main/docs/EXISTING-TOOLS.md)
+- [Changelog](https://github.com/RyanJHamby/benchsane/blob/main/CHANGELOG.md)

@@ -1,0 +1,28 @@
+# GitHub Pages (deploy from branch main, folder /docs): scripts/distribute.sh pages turns it on.
+# GitHub's own Markdown view ignores this file.
+title: benchsane
+description: >-
+  Catch real benchmark regressions in CI, not runner noise: the PR and its base run alternating in one job,
+  with a calibrated verdict per benchmark. GitHub Action, GitLab component, CLI, Skill and MCP server.
+url: https://ryanjhamby.github.io
+baseurl: /benchsane
+repository: RyanJHamby/benchsane
+theme: jekyll-theme-primer
+plugins:
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-seo-tag
+  - jekyll-sitemap
+relative_links:
+  enabled: true
+  collections: false
+titles_from_headings:
+  strip_title: true
+# Pages with GitHub Actions ${{ }} expressions would be mangled by Liquid on Jekyll 3; they stay on GitHub.
+exclude:
+  - MIGRATING.md
+  - CHECK.md
+  - maintainers
+  - "*.workflow.yml"
+  - "*.snippet.yml"
