@@ -15,6 +15,9 @@ machine cancels most of the noise that comes from shared runners. With benchsane
 uvx benchsane init-ci --write   # detects your harness, writes .github/workflows/benchsane.yml
 ```
 
+Per-language workflows: [Rust](recipes/rust-criterion.md), [Go](recipes/go.md), [Python](recipes/python-pytest-benchmark.md),
+[JavaScript](recipes/javascript-benchmarkjs.md), [C++](recipes/cpp-google-benchmark.md), [Java](recipes/java-jmh.md), [.NET](recipes/dotnet-benchmarkdotnet.md).
+
 ## Why do my benchmark alerts in GitHub Actions fire when nothing changed?
 
 Most alerts compare the PR's numbers with numbers stored from an earlier job, and each job can land on a faster or
