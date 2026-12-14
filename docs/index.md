@@ -16,6 +16,7 @@ The cost is CI time: 22 to 34 suite runs per job at the defaults ([COST.md](COST
 
 ## Start here
 
+- [Benchmark regression checks by language](recipes/README.md): Rust, Go, Python, JavaScript, C++, Java, .NET
 - [Frequently asked questions](FAQ.md)
 - [Coming from github-action-benchmark](https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md)
 - [CI beyond GitHub](CI.md): GitLab, Jenkins, Forgejo, air-gapped
