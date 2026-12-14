@@ -37,8 +37,14 @@ if ! gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' | grep -q workflow;
 fi
 
 say "Updating main"
+self_before="$(git hash-object "$0")"
 git switch -q main
 git pull -q --ff-only origin main
+# bash has already read PAIRS from the old copy of this script; if the pull changed it, run the new copy instead.
+if [ -z "${SYNC_GITHUB_REEXEC:-}" ] && [ "$(git hash-object "$0")" != "$self_before" ]; then
+  say "This script changed on main; re-running the updated copy"
+  SYNC_GITHUB_REEXEC=1 exec bash "$0" "$@"
+fi
 git switch -q -C "$BRANCH"
 
 changed=()

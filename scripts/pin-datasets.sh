@@ -80,7 +80,23 @@ notes="Raw data behind the calibration numbers in docs/calibration, pinned so th
 - calibration-49049675601.tar.gz: pre-registered held-out run (docs/calibration/holdout-49049675601.md).
 The tar inside each archive is byte-reproducible from its run with scripts/pin-datasets.sh (check it with gunzip -c FILE | shasum -a 256 against pinned.tar_sha256 in docs/numbers.json), and the dataset digests were checked before upload."
 if gh api "repos/$REPO/releases/tags/$TAG" >/dev/null 2>&1; then
-  gh release upload "$TAG" "$OUT"/calibration-*.tar.gz "$OUT/SHA256SUMS" --repo "$REPO"
+  # Re-runs are expected: upload only files the release lacks, and stop if an attached file has different bytes.
+  existing="$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | .name + " " + (.digest // "")')"
+  to_upload=()
+  for f in "$OUT"/calibration-*.tar.gz "$OUT/SHA256SUMS"; do
+    name="$(basename "$f")"
+    local_sum="sha256:$(python3 -I -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$f")"
+    remote_sum="$(printf '%s\n' "$existing" | awk -v n="$name" '$1 == n { print $2 }')"
+    if [ -z "$remote_sum" ]; then
+      to_upload+=("$f")
+    elif [ "$remote_sum" = "$local_sum" ]; then
+      echo "  already attached, same bytes: $name"
+    else
+      echo "error: $name on the $TAG release has $remote_sum, the rebuilt file has $local_sum" >&2
+      exit 1
+    fi
+  done
+  if [ "${#to_upload[@]}" -gt 0 ]; then gh release upload "$TAG" "${to_upload[@]}" --repo "$REPO"; fi
 else
   gh release create "$TAG" "$OUT"/calibration-*.tar.gz "$OUT/SHA256SUMS" --repo "$REPO" --target main \
     --title "Calibration datasets" --notes "$notes" --latest=false
