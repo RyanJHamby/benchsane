@@ -29,7 +29,8 @@
    "role": "held-out: pre-registered in journal/decisions.md before dispatch, scored blind",
    "recorded": {
     "scripts/threshold_vs_paired.py": "docs/calibration/holdout-49049675601.md",
-    "scripts/blind_score.py": "docs/calibration/holdout-49049675601.md"
+    "scripts/blind_score.py": "docs/calibration/holdout-49049675601.md",
+    "scripts/parity_rates.py": "docs/PARITY.md"
    },
    "pinned": {
     "url": "https://github.com/RyanJHamby/benchsane/releases/download/calibration-data/calibration-49049675601.tar.gz",
@@ -478,6 +479,86 @@
    ],
    "dataset": "calibrate-49049675601",
    "label": "two-sided 95% Clopper-Pearson interval, percent"
+  },
+  "holdout_suite10_power10_ubuntu": {
+   "value": "67.9%",
+   "label": "planted 10% slowdowns clearing Holm's first step, 10-benchmark suite, 14 runs (bench default), ubuntu-latest",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-latest: 10 benchmark(s), 14 runs: 67.9% [64.9, 70.8]"
+   ]
+  },
+  "holdout_suite10_power10_ubuntu_ci": {
+   "value": "[64.9, 70.8]",
+   "label": "two-sided 95% Clopper-Pearson interval, percent",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-latest: 10 benchmark(s), 14 runs: 67.9% [64.9, 70.8]"
+   ]
+  },
+  "holdout_suite40_power10_ubuntu": {
+   "value": "62.7%",
+   "label": "planted 10% slowdowns clearing Holm's first step, 40-benchmark suite, 16 runs (bench default), ubuntu-latest",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-latest: 40 benchmark(s), 16 runs: 62.7% [59.6, 65.7]"
+   ]
+  },
+  "holdout_suite40_power10_ubuntu_ci": {
+   "value": "[59.6, 65.7]",
+   "label": "two-sided 95% Clopper-Pearson interval, percent",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-latest: 40 benchmark(s), 16 runs: 62.7% [59.6, 65.7]"
+   ]
+  },
+  "holdout_suite10_power10_arm": {
+   "value": "65.8%",
+   "label": "planted 10% slowdowns clearing Holm's first step, 10-benchmark suite, 14 runs (bench default), ubuntu-24.04-arm",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-24.04-arm: 10 benchmark(s), 14 runs: 65.8% [62.8, 68.7]"
+   ]
+  },
+  "holdout_suite10_power10_arm_ci": {
+   "value": "[62.8, 68.7]",
+   "label": "two-sided 95% Clopper-Pearson interval, percent",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-24.04-arm: 10 benchmark(s), 14 runs: 65.8% [62.8, 68.7]"
+   ]
+  },
+  "holdout_suite40_power10_arm": {
+   "value": "59.2%",
+   "label": "planted 10% slowdowns clearing Holm's first step, 40-benchmark suite, 16 runs (bench default), ubuntu-24.04-arm",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-24.04-arm: 40 benchmark(s), 16 runs: 59.2% [56.1, 62.3]"
+   ]
+  },
+  "holdout_suite40_power10_arm_ci": {
+   "value": "[56.1, 62.3]",
+   "label": "two-sided 95% Clopper-Pearson interval, percent",
+   "script": "scripts/parity_rates.py",
+   "dataset": "calibrate-49049675601",
+   "match": [
+    "## Raw output: scripts/parity_rates.py on run 49049675601",
+    "ubuntu-24.04-arm: 40 benchmark(s), 16 runs: 59.2% [56.1, 62.3]"
+   ]
   }
  }
 }

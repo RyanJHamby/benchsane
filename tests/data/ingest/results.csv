@@ -1,0 +1,5 @@
+name,value,unit,direction,notes
+parse_small,1250,ns,,warm cache
+parse_large,"1,830,000",ns,smaller,
+requests_per_second,8123.5,req/s,bigger,
+parse_small,1270,ns,,second sample
