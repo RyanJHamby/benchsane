@@ -201,6 +201,28 @@ def test_cli_calibrate_on_own_suite(repo, tmp_path, capsys, monkeypatch):
     assert cli.main(["calibrate", "--tool", "go"]) == 2
 
 
+def test_render_change_matches_interval_for_bigger_is_better():
+    """Field test: a benchmark.js suite showed `-27.3%` next to an interval of `-23.7% to -21.2%`. The change was
+    the time ratio with its sign flipped; it is now the ops/sec change, on the interval's scale."""
+    n = 12
+    res = bench.analyse({"todo": rows([7463.0] * n, [5860.0] * n, "ops/sec", True)})
+    r = {"mode": "ab", "refs": {"base": "a" * 10, "head": "b" * 10}, "benchmarks": res, "notes": [],
+         "counts": {"slower": 1, "faster": 0, "below-threshold": 0, "no-detectable-difference": 0},
+         "design": {"blocks": n, "alpha": 0.05, "min_effect": 0.01}, "host": {}}
+    line = next(x for x in bench.render(r).splitlines() if x.startswith("| `todo`"))
+    assert "| -21.5% | -21.5% to -21.5% |" in line
+
+
+def test_render_caps_the_detectable_table(repo):
+    r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=6, seed=3, aa=True, repo=str(repo))
+    r["detectable"]["benchmarks"] = {f"b{i:02d}": 0.01 * (i + 1) for i in range(15)} | {"wild": None}
+    md = bench.render(r)
+    table = [x for x in md.splitlines() if x.startswith(("| `b", "| `wild`"))]
+    assert len(table) == bench.DETECTABLE_ROWS
+    assert table[0].startswith("| `wild` | not detectable") and table[1].startswith("| `b14` | 15.0%")
+    assert "| 6 more, each at or under 6.0% | see `detectable` in bench.json |" in md
+
+
 SRC_PKG = "def cost():\n    return {cost}\n"
 SRC_BENCH = """from fastpkg import cost
 open("out.txt", "w").write(f"BenchmarkCost-8  1000  {cost()} ns/op\\n")
@@ -254,3 +276,14 @@ def test_suite_env_only_for_src_layout_python_projects(tmp_path, monkeypatch):
 def test_flat_layout_design_flag_false(repo):
     r = bench.run_bench("go", f"{sys.executable} bench.py", "out.txt", "base", runs=6, seed=1, repo=str(repo))
     assert r["design"]["python_src_path"] is False
+
+
+def test_quality_notes_group_when_many():
+    few = bench._quality_notes([("a", "base", 0.3)], [("b", 0.1)])
+    assert few[0].startswith("`a` is bimodal on the base side: its runs fall in two clusters 30% apart")
+    assert few[1].startswith("`b` drifted +10.0% from the first half")
+    many = bench._quality_notes([(f"m{i}", "head", 0.05 * (i + 1)) for i in range(5)],
+                                [(f"d{i}", (-1) ** i * 0.06 * (i + 1)) for i in range(4)])
+    assert len(many) == 2
+    assert many[0].startswith("5 benchmarks are bimodal") and many[0].index("`m4`") < many[0].index("`m0`")
+    assert many[1].startswith("4 benchmarks drifted") and "`d3` (-24.0%)" in many[1]

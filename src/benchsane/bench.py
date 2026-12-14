@@ -367,6 +367,8 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
                          f"{'slower' if fx['effect'] > 0 else 'faster'} when it goes second (p={fx['p']:.3g}). "
                          "Counterbalanced order keeps the verdict unbiased, but the interval is wider than it needs to be; "
                          "raise --warmup or make each run start from the same state.")
+    bimodal: list[tuple[str, str, float]] = []
+    drifted: list[tuple[str, float]] = []
     for name, r in sorted(measured.items()):
         sec = _seconds(r["unit"])
         if sec and not r["bigger_is_better"] and st.median(r["base"]) * sec < 0.5e-9:
@@ -375,14 +377,12 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         for side in ("base", "head"):
             gap = bimodal_split(r[side])
             if gap is not None:
-                notes.append(f"`{name}` is bimodal on the {side} side: its runs fall in two clusters {gap * 100:.0f}% apart "
-                             "(JIT tiers, GC, cache or core placement). The sign test stays valid but loses power, and the "
-                             "median can jump between modes; find what picks the mode before trusting small changes.")
+                bimodal.append((name, side, gap))
                 break
         dr = drift(r["base"])
         if dr is not None and abs(dr) > max(0.05, 5 * min_effect):
-            notes.append(f"`{name}` drifted {dr * 100:+.1f}% from the first half of the run to the second (base side). "
-                         "Pairing cancels slow drift, but check for warm-up, thermal or background load.")
+            drifted.append((name, dr))
+    notes += _quality_notes(bimodal, drifted)
     floor = min_blocks(len(results), alpha)
     if results and done < floor:
         notes.append(f"{done} runs is too few to flag anything across {len(results)} benchmarks at alpha {alpha:g}; "
@@ -414,6 +414,34 @@ def run_bench(tool: str, cmd: str, output: str, base: str, head: str = "HEAD", r
         "parity": suite_parity(results, margin, unmeasured(cov)), "coverage": cov,
         "raw": {n: {"base": r["base"], "head": r["head"]} for n, r in rows.items()},
     }
+
+
+
+NOTE_GROUP = 3  # more benchmarks than this with the same note become one note listing them
+
+
+def _quality_notes(bimodal: list[tuple[str, str, float]], drifted: list[tuple[str, float]]) -> list[str]:
+    """Bimodal and drift notes: one per benchmark when there are few, one grouped note each when there are many
+    (a 116-benchmark suite printed 21 separate notes in the field test)."""
+    out = []
+    why_bimodal = ("(JIT tiers, GC, cache or core placement). The sign test stays valid but loses power, and the "
+                   "median can jump between modes; find what picks the mode before trusting small changes.")
+    why_drift = "Pairing cancels slow drift, but check for warm-up, thermal or background load."
+    if len(bimodal) > NOTE_GROUP:
+        listed = ", ".join(f"`{n}` ({side}, {gap * 100:.0f}%)" for n, side, gap in sorted(bimodal, key=lambda x: -x[2]))
+        out.append(f"{len(bimodal)} benchmarks are bimodal, their runs falling in two clusters (side, gap): {listed}. "
+                   + why_bimodal)
+    else:
+        out += [f"`{n}` is bimodal on the {side} side: its runs fall in two clusters {gap * 100:.0f}% apart " + why_bimodal
+                for n, side, gap in bimodal]
+    if len(drifted) > NOTE_GROUP:
+        listed = ", ".join(f"`{n}` ({dr * 100:+.1f}%)" for n, dr in sorted(drifted, key=lambda x: -abs(x[1])))
+        out.append(f"{len(drifted)} benchmarks drifted from the first half of the run to the second (base side): {listed}. "
+                   + why_drift)
+    else:
+        out += [f"`{n}` drifted {dr * 100:+.1f}% from the first half of the run to the second (base side). " + why_drift
+                for n, dr in drifted]
+    return out
 
 
 def _seconds(unit: str) -> float | None:
@@ -520,6 +548,9 @@ def _fmt(v: float, unit: str) -> str:
     return f"{v:.4g} {unit}"
 
 
+DETECTABLE_ROWS = 10
+
+
 def render(r: dict[str, Any]) -> str:
     c, d = r["counts"], r["design"]
     what = "base against itself (A/A)" if r["mode"] == "aa" else f"base {r['refs']['base'][:10]} vs PR {r['refs']['head'][:10]}"
@@ -529,7 +560,7 @@ def render(r: dict[str, Any]) -> str:
     lines = [head, "", "| Benchmark | Base | PR | Change | Interval | Verdict |", "|---|---:|---:|---:|---:|---|"]
     for b in sorted(r["benchmarks"], key=lambda x: (order[x["verdict"]], x["name"])):
         sign = -1 if b["bigger_is_better"] else 1
-        chg = (b["ratio"] - 1) * 100 * sign  # report the change in the unit's own direction
+        chg = (b["ratio"] ** sign - 1) * 100  # the change in the unit's own direction, on the same scale as the interval
         lo, hi = sorted(((b["ci"][0] ** sign) - 1, (b["ci"][1] ** sign) - 1))
         lines.append(f"| `{b['name']}` | {_fmt(b['base_median'], b['unit'])} | {_fmt(b['head_median'], b['unit'])} | {chg:+.1f}% | "
                      f"{lo * 100:+.1f}% to {hi * 100:+.1f}% | {b['verdict']} |")
@@ -541,10 +572,16 @@ def render(r: dict[str, Any]) -> str:
                   f"suite-wide false-alarm rate." + (f" {z['undetectable']} benchmark(s) are too noisy to flag even a 2x change."
                                                       if z["undetectable"] else ""),
                   "", "| Benchmark | Smallest change caught 80% of the time |", "|---|---:|"]
-        for n, v in sorted(z["benchmarks"].items(), key=lambda kv: (kv[1] is None, kv[1] or 0, kv[0])):
+        # Noisiest first: those are the ones to fix. A long suite lists only the top DETECTABLE_ROWS here; bench.json has all.
+        ranked = sorted(z["benchmarks"].items(), key=lambda kv: (kv[1] is not None, -(kv[1] or 0), kv[0]))
+        for n, v in ranked[:DETECTABLE_ROWS]:
             lines.append(f"| `{n}` | {'not detectable' if v is None else f'{v * 100:.1f}%'} |")
-        lines += ["", f"Estimated by resampling the {z['noise_pairs']} A/A pairs per benchmark; with few pairs this is rough, "
-                  "so treat it as a guide and re-measure with more runs."]
+        if len(ranked) > DETECTABLE_ROWS:
+            rest = ranked[DETECTABLE_ROWS][1]
+            bound = "some not detectable" if rest is None else f"each at or under {rest * 100:.1f}%"
+            lines.append(f"| {len(ranked) - DETECTABLE_ROWS} more, {bound} | see `detectable` in bench.json |")
+        lines += ["", (f"Estimated by resampling the {z['noise_pairs']} A/A pairs per benchmark; with few pairs this is rough, "
+                       "so treat it as a guide and re-measure with more runs.")]
     par = r.get("parity")
     if par:
         m = par["margin"] * 100
