@@ -116,6 +116,28 @@ def build():
             raise ToolError(f"no {evidence_mod.FENCE} block found in the text")
         return [dict(evidence_mod.verify(b, result), claim=b.get("claim")) for b in blocks]
 
+    @tool()
+    def ci_recipe(project_dir: str = ".", ecosystem: str | None = None, tool_name: str | None = None,
+                  ci: str = "github") -> dict:
+        """CI job that checks every PR for benchmark regressions: the PR and its base run alternating on one runner,
+        with a calibrated verdict per benchmark. Detects the harness from project_dir's manifests (Cargo.toml, go.mod,
+        pytest-benchmark, benchmark.js, Google Benchmark, JMH, BenchmarkDotNet), or takes ecosystem / tool_name.
+        ci is github (a workflow for .github/workflows/benchsane.yml) or gitlab (a CI/CD component include).
+        Returns the file text, the detected ecosystem, why, field-test evidence, and any TODO lines to fill in.
+        Reads only manifest files inside the allowed directories and writes nothing: save `file` yourself."""
+        from . import cisetup
+
+        if ci not in ("github", "gitlab"):
+            raise ToolError("ci must be github or gitlab")
+        try:
+            _check_in_scope(project_dir, _allowed_roots())
+            r = cisetup.recipe(project_dir, tool=tool_name, ecosystem=ecosystem)
+        except (LookupError, ValueError) as e:
+            raise refuse(e) from None
+        text = cisetup.github(r) if ci == "github" else cisetup.gitlab(r)
+        return dict(r.to_dict(), ci=ci, file=text,
+                    path=".github/workflows/benchsane.yml" if ci == "github" else ".gitlab-ci.yml (append)")
+
     return server
 
 

@@ -463,6 +463,46 @@ def cmd_install_skill(args):
     return 0
 
 
+def cmd_init_ci(args):
+    from . import cisetup
+
+    if args.list:
+        found = cisetup.detect(args.dir)
+        if args.json:
+            print(json.dumps([r.to_dict() for r in found], indent=2))
+        else:
+            for r in found:
+                print(f"{r.ecosystem}\t--tool {r.tool}\t({r.reason})")
+            if not found:
+                print("no benchmark harness found", file=sys.stderr)
+        return 0 if found else 1
+    try:
+        r = cisetup.recipe(args.dir, tool=args.tool, ecosystem=args.ecosystem)
+    except (LookupError, ValueError) as e:
+        print(f"benchsane init-ci: {e}", file=sys.stderr)
+        return 2
+    text = cisetup.github(r) if args.ci == "github" else cisetup.gitlab(r)
+    if args.json:
+        print(json.dumps(dict(r.to_dict(), ci=args.ci, file=text), indent=2))
+    elif args.write:
+        if args.ci != "github":
+            print("--write only writes GitHub workflows; paste the GitLab include into .gitlab-ci.yml", file=sys.stderr)
+            return 2
+        target = os.path.join(args.dir, ".github", "workflows", "benchsane.yml")
+        if os.path.exists(target) and not args.force:
+            print(f"{target} already exists; pass --force to replace it.", file=sys.stderr)
+            return 2
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"Wrote {target} ({r.ecosystem}, --tool {r.tool})")
+    else:
+        sys.stdout.write(text)
+    if r.todos and not args.json:
+        print("Fill in before committing: " + "; ".join(r.todos), file=sys.stderr)
+    return 0
+
+
 def parser():
     p = argparse.ArgumentParser(prog="benchsane", description="Measure programs and hardware without fooling yourself.")
     p.add_argument("--version", action="version", version=__version__)
@@ -631,6 +671,18 @@ def parser():
     i = sub.add_parser("init", help="add bench/PLAN.md to a project")
     i.add_argument("dir", nargs="?", default=".")
     i.set_defaults(fn=cmd_init)
+
+    ic = sub.add_parser("init-ci", help="write a CI job that checks every PR for benchmark regressions, for the harness this project uses")
+    ic.add_argument("dir", nargs="?", default=".", help="project root (default: current directory)")
+    ic.add_argument("--tool", help="output format to use (see docs/INPUT-FORMATS.md); filters detection")
+    ic.add_argument("--ecosystem", help="skip detection: rust-criterion, rust-libtest, go, python-pytest-benchmark, "
+                    "javascript-benchmarkjs, cpp-google-benchmark, java-jmh, dotnet-benchmarkdotnet")
+    ic.add_argument("--ci", choices=["github", "gitlab"], default="github")
+    ic.add_argument("--write", action="store_true", help="write .github/workflows/benchsane.yml instead of printing")
+    ic.add_argument("--force", action="store_true", help="with --write, replace an existing file")
+    ic.add_argument("--list", action="store_true", help="list detected harnesses and exit")
+    ic.add_argument("--json", action="store_true")
+    ic.set_defaults(fn=cmd_init_ci)
 
     n = sub.add_parser("install-skill", help="copy the agent skill into a project")
     n.add_argument("--dir", help="skills directory (default .claude/skills)")

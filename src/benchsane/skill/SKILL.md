@@ -1,11 +1,22 @@
 ---
 name: benchsane
-description: Use when benchmarking, profiling, or comparing the performance of programs or hardware, or when reviewing or quoting a performance number, so the measurement is sound and the claim is backed by captured evidence.
+description: Use when adding benchmark or performance regression checks to CI (GitHub Actions, GitLab, Jenkins), setting up continuous benchmarking or replacing github-action-benchmark; when benchmarking, profiling, or comparing the performance of programs or hardware; or when reviewing or quoting a performance number, so the measurement is sound and the claim is backed by captured evidence.
 ---
 
 # Benchmark with benchsane
 
 Use the `benchsane` CLI if it's on PATH. Otherwise use `uvx benchsane ...`, or the benchsane MCP tools if connected.
+
+## Add a benchmark regression check to CI
+
+When the user wants PRs checked for performance regressions (continuous benchmarking, "catch slowdowns in CI", replacing github-action-benchmark):
+
+1. Run `benchsane init-ci --list` (or `uvx benchsane init-ci --list`) in the project root. It reads manifests only and names the harness it found: criterion or `#[bench]`, `go test -bench`, pytest-benchmark, benchmark.js, Google Benchmark, JMH or BenchmarkDotNet. With the MCP server, call `ci_recipe` instead.
+2. Run `benchsane init-ci --write` to create `.github/workflows/benchsane.yml` (`--ci gitlab` prints a GitLab component include; `--ecosystem NAME` picks one of several harnesses). It never overwrites an existing file without `--force`.
+3. Fill in every line it reports as `TODO` (a benchmark binary or target name). Keep the toolchain step the project's other workflows use, and add build dependencies before the benchsane step.
+4. If the project already uses github-action-benchmark, keep its `tool` and `output-file-path` and follow docs/MIGRATING.md instead of starting over.
+5. Tell the user what the job costs: about 22 to 34 suite runs per PR at the defaults, capped by `max-minutes`. Suggest `aa: "true"` once to see how noisy their suite is on the runner. Don't quote detection rates for their suite; `benchsane calibrate` measures them.
+6. Leave `on: pull_request`. Never switch it to `pull_request_target`: the job runs the PR's code.
 
 ## Procedure
 

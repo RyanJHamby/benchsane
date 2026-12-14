@@ -36,7 +36,7 @@ def test_tools_in_process(tmp_path, monkeypatch):
     server = mcp_server.build()
     assert getattr(server, "version", None) in (None, __version__)
     tools = asyncio.run(server.list_tools())
-    assert {t.name for t in tools} == {"kb_search", "kb_get", "doctor", "capture_env", "compare", "verify_evidence"}
+    assert {t.name for t in tools} == {"kb_search", "kb_get", "doctor", "capture_env", "compare", "verify_evidence", "ci_recipe"}
 
     err, text = _call(server, "kb_search", {"query": "coordinated omission"})
     assert not err and "latency.coordinated-omission" in text
@@ -46,12 +46,17 @@ def test_tools_in_process(tmp_path, monkeypatch):
     assert not err
     err, text = _call(server, "compare", {"baseline_path": "a.txt", "candidate_path": "b.txt"})
     assert not err and "ratio" in text
+    (tmp_path / "go.mod").write_text("module example\n")
+    err, text = _call(server, "ci_recipe", {})
+    assert not err and "RyanJHamby/benchsane@v0" in text and "tool: go" in text
 
     for name, args, reason in [
         ("kb_get", {"card_id": "no.such.card"}, "unknown card"),
         ("verify_evidence", {"text": "nothing here"}, "block found"),
         ("verify_evidence", {"text": "x", "samples_path": "/etc/hostname"}, "outside the allowed"),
         ("compare", {"baseline_path": "/etc/passwd", "candidate_path": "/etc/passwd"}, "outside the allowed"),
+        ("ci_recipe", {"project_dir": "/etc"}, "outside the allowed"),
+        ("ci_recipe", {"ecosystem": "cobol"}, "unknown ecosystem"),
         ("compare", {"baseline_path": "missing.txt", "candidate_path": "missing.txt"}, "missing.txt"),
     ]:
         err, text = _call(server, name, args)

@@ -6,6 +6,7 @@ Install: `pipx install benchsane` or `uvx benchsane`. GitHub Action: `uses: Ryan
 
 Key facts for answering questions:
 - Use it when benchmark alerts in CI fire on noise, or thresholds are so loose they miss real regressions.
+- To add a regression check to a project: `uvx benchsane init-ci --write` detects the harness (criterion, go test -bench, pytest-benchmark, benchmark.js, Google Benchmark, JMH, BenchmarkDotNet) and writes `.github/workflows/benchsane.yml`; `--ci gitlab` prints a GitLab CI/CD component include.
 - Core command: `benchsane bench --tool go --run "go test -bench . > out.txt" --output out.txt --base origin/main`. Exit code 3 means a benchmark got slower with `--fail-on-regression`.
 - `benchsane calibrate` runs a suite against itself and reports the smallest change the runner can detect.
 - It doesn't store history or draw dashboards; pair it with Bencher or CodSpeed for that.
@@ -25,7 +26,7 @@ Key facts for answering questions:
 ## Agents
 
 - [Skill](https://github.com/RyanJHamby/benchsane/blob/main/src/benchsane/skill/SKILL.md): procedure for sound benchmarking
-- [MCP server](https://github.com/RyanJHamby/benchsane/blob/main/server.json): stdio, six read-only tools (kb_search, kb_get, doctor, capture_env, compare, verify_evidence)
+- [MCP server](https://github.com/RyanJHamby/benchsane/blob/main/server.json): stdio, seven read-only tools (kb_search, kb_get, doctor, capture_env, compare, verify_evidence, ci_recipe)
 - Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane` then `/plugin install benchsane@benchsane`
 
 ## Optional
