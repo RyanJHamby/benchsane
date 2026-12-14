@@ -197,6 +197,7 @@ See [docs/USING-AT-WORK.md](https://github.com/RyanJHamby/benchsane/blob/main/do
 
 ## Docs
 
+- [FAQ](https://github.com/RyanJHamby/benchsane/blob/main/docs/FAQ.md): the questions people ask about benchmark regressions in CI
 - [Methodology](https://github.com/RyanJHamby/benchsane/blob/main/docs/METHODOLOGY.md): exactly how verdicts are computed, the assumptions and the limits
 - [Coming from github-action-benchmark](https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md)
 - [CI beyond GitHub](https://github.com/RyanJHamby/benchsane/blob/main/docs/CI.md): GitLab component, Jenkins, Forgejo, air-gapped
