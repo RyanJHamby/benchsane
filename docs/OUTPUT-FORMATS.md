@@ -111,6 +111,8 @@ The manifest records the benchsane version and a digest of its installed files; 
 | 3 | `bench --fail-on-regression` or `compare --fail-on-regression` found a benchmark slower |
 | 4 | `check --fail`: the verdict is against the claim. `evidence verify`: no evidence block found |
 | 5 | `bench --margin M --fail-unless-parity`: the suite wasn't shown within ±M (see [PARITY.md](PARITY.md)) |
+| 6 | `ledger status --fail-over-budget`: a benchmark's drift since `--since` is over `--budget` (see [LEDGER.md](LEDGER.md)) |
+| 7 | `ledger status --fail-over-budget`: the range has merges with no ledger entry (pass `--allow-gaps` to accept) |
 
 Code 1 per command:
 
