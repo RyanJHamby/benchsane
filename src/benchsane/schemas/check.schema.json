@@ -38,6 +38,27 @@
   "host_calibrated": {"type": "boolean"},
   "verdict": {"enum": ["supported", "smaller-than-claimed", "not-supported", "contradicted", "inconclusive", "below-detection-floor"]},
   "reason": {"type": "string"},
-  "evidence": {"type": "object"}
+  "evidence": {"type": "object"},
+  "referee": {
+   "description": "Present when the claimant said how many variants it tried (check --variants). See benchsane.referee.",
+   "type": "object",
+   "required": ["variants", "exploration_runs", "search_alone", "claimed_speedup", "no_bigger_than_search", "confirmed"],
+   "properties": {
+    "variants": {"type": "integer", "minimum": 1},
+    "exploration_runs": {"type": "integer", "minimum": 1},
+    "search_alone": {
+     "type": "object",
+     "required": ["median", "sims", "seed"],
+     "properties": {
+      "median": {"type": "number", "description": "median speedup a search this size reports with no real change"},
+      "sims": {"type": "integer", "minimum": 1},
+      "seed": {"type": "integer"}
+     }
+    },
+    "claimed_speedup": {"type": ["number", "null"]},
+    "no_bigger_than_search": {"type": ["boolean", "null"]},
+    "confirmed": {"type": "boolean"}
+   }
+  }
  }
 }

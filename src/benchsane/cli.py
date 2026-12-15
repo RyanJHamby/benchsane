@@ -16,6 +16,7 @@ from . import calibrate as calibrate_mod
 from . import check as check_mod
 from . import claims as claims_mod
 from . import plan as plan_mod
+from . import referee as referee_mod
 from . import runrecord
 from . import capture as capture_mod
 from . import compare as compare_mod
@@ -272,6 +273,10 @@ def cmd_check(args):
                 print(f"No speed claim found in {args.claim_from}; nothing to check.", file=sys.stderr)
                 return 1
             claim = next((c for c in found if c["ratio"] is not None), found[0])
+        if args.variants is not None and not 1 <= args.variants <= referee_mod.MAX_VARIANTS:
+            raise ValueError(f"--variants must be between 1 and {referee_mod.MAX_VARIANTS}")
+        if args.exploration_runs < 1:
+            raise ValueError("--exploration-runs must be at least 1")
         calibration = None
         if args.calibration:
             with open(args.calibration, encoding="utf-8") as f:
@@ -285,14 +290,39 @@ def cmd_check(args):
     try:
         c = check_mod.run_check(args.cmd, args.base, args.head, claim, runs=args.runs, warmup=args.warmup, setup=args.setup,
                                 seed=args.seed, calibration=calibration, out=args.out, progress=progress,
-                                timeout=args.timeout or None)
+                                timeout=args.timeout or None, variants=args.variants,
+                                exploration_runs=args.exploration_runs)
     except (RuntimeError, subprocess.CalledProcessError) as e:
         detail = getattr(e, "stderr", None) or ""
         print(f"\nAborted: {e} {detail.decode(errors='replace') if isinstance(detail, bytes) else detail}".rstrip(), file=sys.stderr)
         return 1
     _end_progress()
+    if args.outcomes:
+        try:
+            referee_mod.append(args.outcomes, referee_mod.outcome(c, args.agent))
+        except OSError as e:
+            print(f"Error: can't write {args.outcomes}: {e}", file=sys.stderr)
+            return 2
     print(json.dumps(c, indent=1) if args.json else check_mod.render(c))
     return 4 if args.fail and c["verdict"] in check_mod.ACCUSING else 0
+
+
+def cmd_outcomes(args):
+    try:
+        rows = referee_mod.track_records(referee_mod.read(args.file))
+    except (OSError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(rows, indent=1))
+        return 0
+    if not rows:
+        print("No claim outcomes from calibrated hosts in this file.")
+        return 0
+    print("| agent | claims | confirmed | no bigger than search alone |\n|---|---|---|---|")
+    for r in rows:
+        print(f"| {r['agent']} | {r['claims']} | {r['confirmed']} ({r['confirmed_share'] * 100:.0f}%) | {r['no_bigger_than_search']} |")
+    return 0
 
 
 def _parse_cpus(spec):
@@ -572,9 +602,20 @@ def parser():
     ck.add_argument("--timeout", type=float, default=3600, help="stop any single run after this many seconds and abort (default 3600; 0 for no limit)")
     ck.add_argument("--calibration", metavar="FILE", help="this host's calibration.json (detection floor; allows verdicts off Linux)")
     ck.add_argument("--out", help="directory for samples.json, env.json and report.md")
+    ck.add_argument("--variants", type=int, metavar="N",
+                    help="how many variants the claimant tried before picking this one; adds the speedup a search that size typically reports with no real change")
+    ck.add_argument("--exploration-runs", type=int, default=10, metavar="N",
+                    help="with --variants: paired runs per variant during the search (default 10)")
+    ck.add_argument("--agent", help="who made the claim (an agent, model or tool name), recorded with --outcomes")
+    ck.add_argument("--outcomes", metavar="FILE", help="append this claim's outcome as one JSON line (benchsane.claim-outcome/v1)")
     ck.add_argument("--fail", action="store_true", help="exit 4 when the verdict is against the claim")
     ck.add_argument("--json", action="store_true")
     ck.set_defaults(fn=cmd_check)
+
+    oc = sub.add_parser("outcomes", help="per-agent track record from claim outcomes written by check --outcomes")
+    oc.add_argument("file", help="JSON-lines file of benchsane.claim-outcome/v1 records")
+    oc.add_argument("--json", action="store_true")
+    oc.set_defaults(fn=cmd_outcomes)
 
     bn = sub.add_parser("bench", help="run your benchmark suite on base and PR, interleaved, and say which changes are real")
     bn.add_argument("--tool", required=True, choices=suites.TOOLS, help="output format, same names as github-action-benchmark")
@@ -650,7 +691,7 @@ def parser():
     vr.set_defaults(fn=cmd_verify)
 
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check", "bench", "run"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check", "bench", "run", "claim-outcome"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")

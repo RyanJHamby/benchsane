@@ -1,0 +1,11 @@
+dataset digest df97480c91f43eecc3c64fccb5d8be6df238944dddedb5d2a1373a6aa2edf3a6
+
+macos-latest      N= 5: real search winner median  4.2% | estimate median  3.7% | real winner above the estimate's 95th percentile 11.7% of 300
+macos-latest      N=20: real search winner median  6.5% | estimate median  6.5% | real winner above the estimate's 95th percentile 15.7% of 300
+macos-latest      N=50: real search winner median  8.8% | estimate median  7.8% | real winner above the estimate's 95th percentile 26.7% of 300
+ubuntu-24.04-arm  N= 5: real search winner median  2.0% | estimate median  1.9% | real winner above the estimate's 95th percentile  7.0% of 300
+ubuntu-24.04-arm  N=20: real search winner median  3.6% | estimate median  3.5% | real winner above the estimate's 95th percentile  9.3% of 300
+ubuntu-24.04-arm  N=50: real search winner median  4.2% | estimate median  4.3% | real winner above the estimate's 95th percentile 12.0% of 300
+ubuntu-latest     N= 5: real search winner median  2.3% | estimate median  2.2% | real winner above the estimate's 95th percentile 10.7% of 300
+ubuntu-latest     N=20: real search winner median  3.6% | estimate median  3.6% | real winner above the estimate's 95th percentile 16.3% of 300
+ubuntu-latest     N=50: real search winner median  4.7% | estimate median  4.6% | real winner above the estimate's 95th percentile 19.3% of 300

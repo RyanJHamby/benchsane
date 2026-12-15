@@ -1,0 +1,21 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/RyanJHamby/benchsane/main/src/benchsane/schemas/claim-outcome.schema.json",
+ "title": "benchsane claim outcome (one line of a JSON-lines file written by check --outcomes)",
+ "type": "object",
+ "required": ["schema", "tool", "created_at", "agent", "claim", "refs", "variants", "no_bigger_than_search", "verdict", "confirmed", "measured", "host_calibrated"],
+ "properties": {
+  "schema": {"const": "benchsane.claim-outcome/v1"},
+  "tool": {"type": "string"},
+  "created_at": {"type": "string", "format": "date-time"},
+  "agent": {"type": ["string", "null"], "description": "who made the claim, as given with --agent"},
+  "claim": {"type": "object", "required": ["direction"], "properties": {"text": {"type": ["string", "null"]}, "direction": {"enum": ["faster", "slower"]}, "ratio": {"type": ["number", "null"]}}},
+  "refs": {"type": "object", "required": ["base", "head"], "properties": {"base": {"type": "string"}, "head": {"type": "string"}}},
+  "variants": {"type": ["integer", "null"], "minimum": 1},
+  "no_bigger_than_search": {"type": ["boolean", "null"]},
+  "verdict": {"enum": ["supported", "smaller-than-claimed", "not-supported", "contradicted", "inconclusive", "below-detection-floor"]},
+  "confirmed": {"type": "boolean"},
+  "measured": {"type": "object", "required": ["ratio", "ci95", "blocks"], "properties": {"ratio": {"type": "number"}, "ci95": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "blocks": {"type": "integer", "minimum": 1}}},
+  "host_calibrated": {"type": "boolean"}
+ }
+}
