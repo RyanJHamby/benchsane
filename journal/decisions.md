@@ -238,3 +238,4 @@ Committed and pushed before the calibration run that scores it is dispatched.
 - **Pass bars (Linux only), unchanged:** (1) A/A "slower" at most 5% in every cell; (2) at a true drift equal to the budget (2% and 5%), "over budget" at most 5% in every cell. macOS is reported without a bar.
 - **If a bar fails:** no ledger rate is published, and the failure is recorded here. There is no third try on this design without a new entry explaining why.
 
+- **Dispatched:** run [49453479783](https://github.com/RyanJHamby/benchsane/actions/runs/49453479783) at 2026-12-15T03:15:16Z on `main` at 24a6666 with `trials: 200`, after the entry above was pushed (55b60ff, 03:15:07 UTC). No artifact will be downloaded before scoring with the unmodified checker.
