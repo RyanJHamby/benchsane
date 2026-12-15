@@ -61,7 +61,7 @@ core-metadata-version = "2.4"
 # Strict typing on the code that decides verdicts. The rest of the package is being brought up to it.
 [tool.mypy]
 python_version = "3.10"
-files = ["src/benchsane/stats.py", "src/benchsane/bench.py", "src/benchsane/suites.py", "src/benchsane/check.py", "src/benchsane/runrecord.py", "src/benchsane/cisetup.py", "src/benchsane/ledger.py", "src/benchsane/referee.py"]
+files = ["src/benchsane/stats.py", "src/benchsane/bench.py", "src/benchsane/suites.py", "src/benchsane/check.py", "src/benchsane/runrecord.py", "src/benchsane/cisetup.py", "src/benchsane/ledger.py", "src/benchsane/referee.py", "src/benchsane/ledgerstore.py"]
 strict = true
 follow_imports = "silent"
 

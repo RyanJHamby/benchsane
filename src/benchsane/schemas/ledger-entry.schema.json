@@ -1,0 +1,33 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/RyanJHamby/benchsane/main/src/benchsane/schemas/ledger-entry.schema.json",
+ "title": "benchsane ledger entry (a git note on the merged commit, refs/notes/benchsane)",
+ "type": "object",
+ "required": ["schema", "refs", "created_at", "run_id", "blocks", "benchmarks"],
+ "properties": {
+  "schema": {"const": "benchsane.ledger-entry/v1"},
+  "refs": {"type": "object", "required": ["base", "head"], "properties": {"base": {"type": "string"}, "head": {"type": "string"}}},
+  "created_at": {"type": "string"},
+  "run_id": {"type": ["string", "null"], "description": "the bench run's id when appended from a verified run directory"},
+  "blocks": {"type": "integer", "minimum": 1},
+  "context": {
+   "type": ["object", "null"],
+   "description": "runner image, architecture, instance type and Python of the run, when a manifest was available",
+   "properties": {"image": {"type": ["string", "null"]}, "runner_arch": {"type": ["string", "null"]}, "instance": {"type": ["string", "null"]}, "python": {"type": ["string", "null"]}}
+  },
+  "benchmarks": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["unit", "bigger_is_better", "n", "d", "s"],
+    "properties": {
+     "unit": {"type": "string"},
+     "bigger_is_better": {"type": "boolean"},
+     "n": {"type": "integer", "minimum": 2},
+     "d": {"type": "number", "description": "median paired log-ratio, positive = worse"},
+     "s": {"type": "number", "minimum": 0, "description": "bootstrap standard error of d (2000 resamples, seed 1)"}
+    }
+   }
+  }
+ }
+}

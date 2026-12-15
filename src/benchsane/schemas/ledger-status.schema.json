@@ -1,0 +1,37 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/RyanJHamby/benchsane/main/src/benchsane/schemas/ledger-status.schema.json",
+ "title": "benchsane ledger status (ledger status --json)",
+ "type": "object",
+ "required": ["schema", "since", "until", "merges", "entries", "alpha", "budget", "benchmarks", "slower", "over_budget", "gaps", "skipped", "contexts"],
+ "properties": {
+  "schema": {"const": "benchsane.ledger-status/v1"},
+  "since": {"type": "string"},
+  "until": {"type": "string"},
+  "merges": {"type": "integer", "minimum": 0},
+  "entries": {"type": "integer", "minimum": 0},
+  "alpha": {"type": "number"},
+  "budget": {"type": ["number", "null"]},
+  "benchmarks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["name", "entries", "drift", "ci", "log_drift", "se", "p_slower", "p_slower_holm", "slower", "first", "last", "top"],
+    "properties": {
+     "name": {"type": "string"},
+     "entries": {"type": "integer", "minimum": 1},
+     "drift": {"type": "number"},
+     "ci": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+     "slower": {"type": "boolean"},
+     "over_budget": {"type": "boolean"},
+     "top": {"type": "array", "items": {"type": "object", "required": ["commit", "d"]}}
+    }
+   }
+  },
+  "slower": {"type": "array", "items": {"type": "string"}},
+  "over_budget": {"type": ["array", "null"], "items": {"type": "string"}},
+  "gaps": {"type": "array", "items": {"type": "object", "required": ["benchmark", "from", "to", "commits"]}},
+  "skipped": {"type": "array", "items": {"type": "object", "required": ["benchmark", "commit", "base"]}},
+  "contexts": {"type": "integer", "minimum": 0}
+ }
+}

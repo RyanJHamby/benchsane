@@ -24,6 +24,7 @@ from . import doctor as doctor_mod
 from . import evidence as evidence_mod
 from . import formats
 from . import kb as kb_mod
+from . import ledgerstore
 from . import suites
 
 ICON = {"ok": "ok  ", "info": "info", "warn": "WARN", "fail": "FAIL"}
@@ -305,6 +306,32 @@ def cmd_check(args):
             return 2
     print(json.dumps(c, indent=1) if args.json else check_mod.render(c))
     return 4 if args.fail and c["verdict"] in check_mod.ACCUSING else 0
+
+
+def cmd_ledger(args):
+    try:
+        if args.ledger_cmd == "append":
+            e = ledgerstore.append(args.run, force=args.force)
+            if args.json:
+                print(json.dumps(e, indent=1))
+            else:
+                print(f"Ledger entry on {e['refs']['head'][:12]} (base {e['refs']['base'][:12]}), "
+                      f"{len(e['benchmarks'])} benchmark(s). Share it with: git push origin {ledgerstore.NOTES_REF}")
+            return 0
+        if args.fail_over_budget and args.budget is None:
+            raise ValueError("--fail-over-budget needs --budget")
+        s = ledgerstore.status(args.since, args.until, alpha=args.alpha, budget=args.budget)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
+        detail = getattr(e, "stderr", None)
+        print(f"Error: {e}{(' ' + detail.strip()) if isinstance(detail, str) and detail.strip() else ''}", file=sys.stderr)
+        return 2
+    print(json.dumps(s, indent=1) if args.json else ledgerstore.render(s))
+    if args.fail_over_budget:
+        if s["over_budget"]:
+            return 6
+        if s["gaps"] and not args.allow_gaps:
+            return 7
+    return 0
 
 
 def cmd_outcomes(args):
@@ -612,6 +639,23 @@ def parser():
     ck.add_argument("--json", action="store_true")
     ck.set_defaults(fn=cmd_check)
 
+    lg = sub.add_parser("ledger", help="record each merge's bench run in git notes and add up the drift at release time")
+    ls = lg.add_subparsers(dest="ledger_cmd", required=True)
+    la = ls.add_parser("append", help="store a bench run of a merged change as a ledger entry on its head commit")
+    la.add_argument("run", help="a bench --out run directory (verified first) or a bench.json file")
+    la.add_argument("--force", action="store_true", help="replace an existing entry on that commit")
+    la.add_argument("--json", action="store_true")
+    lst = ls.add_parser("status", help="cumulative drift per benchmark over first-parent history since a ref")
+    lst.add_argument("--since", required=True, help="start of the range, usually the last release tag")
+    lst.add_argument("--until", default="HEAD", help="end of the range (default HEAD)")
+    lst.add_argument("--budget", type=_fraction, metavar="FRACTION", help="allowed drift over the range, e.g. 0.02 for 2%%")
+    lst.add_argument("--alpha", type=_fraction, default=0.05, help="significance level (default 0.05)")
+    lst.add_argument("--fail-over-budget", action="store_true",
+                     help="exit 6 when a benchmark is over budget, and 7 when the range has unmeasured merges")
+    lst.add_argument("--allow-gaps", action="store_true", help="with --fail-over-budget: don't fail on unmeasured merges")
+    lst.add_argument("--json", action="store_true")
+    lg.set_defaults(fn=cmd_ledger)
+
     oc = sub.add_parser("outcomes", help="per-agent track record from claim outcomes written by check --outcomes")
     oc.add_argument("file", help="JSON-lines file of benchsane.claim-outcome/v1 records")
     oc.add_argument("--json", action="store_true")
@@ -691,7 +735,7 @@ def parser():
     vr.set_defaults(fn=cmd_verify)
 
     h = sub.add_parser("schema", help="print a JSON Schema for benchsane's outputs")
-    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check", "bench", "run", "claim-outcome"])
+    h.add_argument("name", choices=["result", "comparison", "doctor", "env", "calibration", "evidence", "plan", "check", "bench", "run", "claim-outcome", "ledger-entry", "ledger-status"])
     h.set_defaults(fn=cmd_schema)
 
     k = sub.add_parser("kb", help="search the knowledge base")
