@@ -218,5 +218,7 @@ def test_action_wires_comment_mode_without_a_write_token_in_the_bench_job():
     step = text[text.index("      id: comment"):]
     assert "if: inputs.mode == 'comment'" in text[text.index("      id: comment") - 60:]
     assert "BENCHSANE_GITHUB_TOKEN: ${{ inputs.github-token }}" in step and "${{" not in step_script("comment")
-    bench = text[text.index("      id: bench"):text.index("      id: comment")]
-    assert "github-token" not in bench and "BENCHSANE_GITHUB_TOKEN" not in bench  # the PR-code steps never see it
+    for sid in ("bench", "claim"):  # the steps that run PR code never see it
+        start = text.index(f"      id: {sid}")
+        block = text[start:text.index("\n    - ", start)]
+        assert "github-token" not in block and "BENCHSANE_GITHUB_TOKEN" not in block, sid

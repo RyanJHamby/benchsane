@@ -1,0 +1,75 @@
+# Copy to .github/workflows/benchsane-ledger.yml. On every push to main it measures the push against the commit
+# main was at before it, on one runner, and records the result as a git note (refs/notes/benchsane). At release
+# time the ledger-status job adds the recorded changes up. See docs/LEDGER.md.
+name: benchsane ledger
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "Release check: add up the drift since this ref (usually the last release tag)"
+        required: true
+permissions:
+  contents: read
+jobs:
+  bench:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest   # Linux runners passed the ledger's false-alarm calibration
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the commit before the push must be available
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: RyanJHamby/benchsane@main
+        id: benchsane
+        with:
+          tool: go
+          output-file-path: output.txt
+          run: go test -bench . -run '^$' > output.txt
+          # base defaults to github.event.before: the push is one ledger entry, however many commits it has
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchsane-run
+          path: ${{ steps.benchsane.outputs.run-dir }}
+
+  # A separate job holds the write token, so the job that runs your suite never does. No concurrency group:
+  # GitHub drops pending jobs in a group, which would leave unmeasured merges. The Action retries the push instead.
+  record:
+    needs: bench
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # pushes refs/notes/benchsane only
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false   # the Action passes the token to its own git calls only
+      - uses: actions/download-artifact@v8
+        with:
+          name: benchsane-run
+          path: benchsane-run
+      - uses: RyanJHamby/benchsane@main
+        with:
+          mode: ledger-append
+          run-dir: benchsane-run
+
+  # Run by hand (Actions tab, "Run workflow") before a release. One look per release keeps the error rates in
+  # docs/LEDGER.md; acting on a status check after every merge doesn't.
+  release-check:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: RyanJHamby/benchsane@main
+        with:
+          mode: ledger-status
+          since: ${{ inputs.since }}
+          budget: "0.02"            # allowed drift over the release, per benchmark
+          fail-over-budget: "true"  # also fails when a merge in the range was never measured (allow-gaps to skip)

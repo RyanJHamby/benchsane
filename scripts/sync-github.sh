@@ -17,6 +17,7 @@ PAIRS=(
   "docs/maintainers/scorecard.workflow.yml:.github/workflows/scorecard.yml"
   "docs/maintainers/zizmor.workflow.yml:.github/workflows/zizmor.yml"
   "docs/maintainers/ci.workflow.yml:.github/workflows/ci.yml"
+  "docs/maintainers/ledger.workflow.yml:.github/workflows/ledger.yml"
   "docs/calibration/calibrate.workflow.yml:.github/workflows/calibrate.yml"
   "docs/maintainers/ISSUE_TEMPLATE/bug-report.yml:.github/ISSUE_TEMPLATE/bug-report.yml"
   "docs/maintainers/ISSUE_TEMPLATE/false-alarm.yml:.github/ISSUE_TEMPLATE/false-alarm.yml"

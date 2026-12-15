@@ -19,6 +19,8 @@ benchsane bench --tool go --run "go test -bench . -run '^$' > output.txt" --outp
 
 Use the Action. See the [README](../README.md#in-ci) and [MIGRATING.md](MIGRATING.md).
 
+To record every merge to `main` in the [regression ledger](LEDGER.md) and check the drift at release time, use [action/ledger.workflow.yml](action/ledger.workflow.yml).
+
 PR comments: `mode: comment` keeps one comment on the PR, posted from a second job that runs no PR code. See [MIGRATING.md](MIGRATING.md#pr-comments).
 
 ## GitLab CI (GitLab.com and self-managed)
