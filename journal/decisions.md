@@ -239,3 +239,10 @@ Committed and pushed before the calibration run that scores it is dispatched.
 - **If a bar fails:** no ledger rate is published, and the failure is recorded here. There is no third try on this design without a new entry explaining why.
 
 - **Dispatched:** run [49453479783](https://github.com/RyanJHamby/benchsane/actions/runs/49453479783) at 2026-12-15T03:15:16Z on `main` at 24a6666 with `trials: 200`, after the entry above was pushed (55b60ff, 03:15:07 UTC). No artifact will be downloaded before scoring with the unmodified checker.
+
+## 2026-12-15 (result: ledger check 2 passed)
+
+- Scored run [49453479783](https://github.com/RyanJHamby/benchsane/actions/runs/49453479783) (finished 08:57:19Z, all 30 jobs, 2000 A/A trials per label) with `scripts/ledger_check2.py` unmodified. Dataset digest `df97480c…edf3a6`. **Bars: PASS.** A/A "slower" was 2.4–3.8% (ubuntu-latest) and 2.0–4.1% (arm); "over budget" at the boundary was 2.4–3.7% and 1.9–4.2%. Check 1 on the same data, reported only, also passes: Linux max 4.6% for A/A "slower" and 5.0% for "over budget", which is at the bar, not above it.
+- Planted-1% chains over 50 changes: 83.2–100% caught on ubuntu-latest and 95.6–100% on arm, rising with n. Details: docs/calibration/ledger-check2-49453479783.md.
+- The ledger's error rates can now be quoted from this run with its caveats (one look per release, Python-loop workload, pooled chains). Check 1's failure on run 49289597850 stays on record.
+
