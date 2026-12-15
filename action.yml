@@ -5,7 +5,7 @@ branding:
   color: orange
 inputs:
   mode:
-    description: "auto (bench when tool is set, else compare), bench (run your suite on base and head), compare (two result files), claim (check the PR's speed claim) or comment (post a report as one sticky PR comment, from a job that doesn't run PR code)"
+    description: "auto (bench when tool is set, else compare), bench (run your suite on base and head), compare (two result files), claim (check the PR's speed claim), comment (post a report as one sticky PR comment, from a job that doesn't run PR code), ledger-append (record a bench run of a push to main as a git note and push it; see docs/LEDGER.md) or ledger-status (add up the recorded drift since a release)"
     default: auto
   tool:
     description: "bench mode: output format: every github-action-benchmark name (cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, benchmarkluau, customSmallerIsBetter, customBiggerIsBetter), or hyperfine, pyperf, bmf, junit, csv. See docs/INPUT-FORMATS.md"
@@ -56,7 +56,7 @@ inputs:
     description: "claim mode: explicit claim such as '2x faster'; when empty, the claim is read from the PR description"
     default: ""
   base:
-    description: "bench and claim modes: baseline ref; defaults to the PR's base commit (check out with fetch-depth: 0)"
+    description: "bench and claim modes: baseline ref; defaults to the PR's base commit, or on a push to the commit the branch was at before the push (check out with fetch-depth: 0)"
     default: ""
   runs:
     description: "bench and claim modes: randomized blocks per arm (bench: empty picks 10 or more by suite size; claim: empty means 30)"
@@ -73,8 +73,29 @@ inputs:
   comment-author:
     description: "comment mode: the login whose comment gets updated; github-actions[bot] for the default token, or the account that owns github-token"
     default: "github-actions[bot]"
+  run-dir:
+    description: "ledger-append mode: the bench run directory to record (bench mode's run-dir output, passed between jobs as an artifact)"
+    default: ""
+  force:
+    description: "ledger-append mode: replace an entry already recorded on that commit"
+    default: "false"
+  since:
+    description: "ledger-status mode: start of the range, usually the last release tag (check out with fetch-depth: 0)"
+    default: ""
+  until:
+    description: "ledger-status mode: end of the range"
+    default: HEAD
+  budget:
+    description: "ledger-status mode: allowed drift over the range as a fraction, e.g. 0.02 for 2% (empty: report drift only)"
+    default: ""
+  fail-over-budget:
+    description: "ledger-status mode, with budget: fail when a benchmark is over budget, or when the range has merges nobody measured"
+    default: "false"
+  allow-gaps:
+    description: "ledger-status mode: with fail-over-budget, don't fail on unmeasured merges"
+    default: "false"
   github-token:
-    description: "comment mode: token that posts the comment (needs pull-requests: write)"
+    description: "comment mode: token that posts the comment (needs pull-requests: write); ledger-append mode: token that pushes refs/notes/benchsane (needs contents: write)"
     default: ${{ github.token }}
 outputs:
   parity:
@@ -86,6 +107,15 @@ outputs:
   faster:
     description: "bench mode: number of benchmarks that got faster"
     value: ${{ steps.bench.outputs.faster }}
+  run-dir:
+    description: "bench mode: path to the run directory (bench.json, manifest and raw logs), for ledger-append mode"
+    value: ${{ steps.bench.outputs.run-dir }}
+  over-budget:
+    description: "ledger-status mode: number of benchmarks over budget; empty without budget"
+    value: ${{ steps.ledger-status.outputs.over-budget }}
+  gaps:
+    description: "ledger-status mode: number of unmeasured spans (per benchmark) in the range"
+    value: ${{ steps.ledger-status.outputs.gaps }}
   json:
     description: "bench mode: path to bench.json (every raw value, the verdicts and the design)"
     value: ${{ steps.bench.outputs.json }}
@@ -125,7 +155,7 @@ runs:
         OUTPUT: ${{ inputs.output-file-path }}
         RUN: ${{ inputs.run }}
         SETUP: ${{ inputs.setup }}
-        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha || github.event.before }}
         RUNS: ${{ inputs.runs }}
         MAX_MINUTES: ${{ inputs.max-minutes }}
         AA: ${{ inputs.aa }}
@@ -139,11 +169,15 @@ runs:
         work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"; rm -rf "$work/run"  # bench never reuses a run directory
         echo "report=$work/run/summary.md" >> "$GITHUB_OUTPUT"
         echo "json=$work/run/bench.json" >> "$GITHUB_OUTPUT"
+        echo "run-dir=$work/run" >> "$GITHUB_OUTPUT"
         if [ -z "$TOOL" ] || [ -z "$OUTPUT" ] || [ -z "$RUN" ]; then
           echo "::error::bench mode needs tool, output-file-path and run (the command that writes output-file-path)"; exit 2
         fi
         if [ -z "$BASE" ]; then
-          echo "::error::bench mode needs a base ref: run on pull_request, or set base (and check out with fetch-depth: 0)"; exit 2
+          echo "::error::bench mode needs a base ref: run on pull_request or push, or set base (and check out with fetch-depth: 0)"; exit 2
+        fi
+        if [ -z "${BASE//0/}" ]; then
+          echo "::error::this push created the branch, so there's no earlier commit to compare with; set base"; exit 2
         fi
         args=(bench --tool "$TOOL" --output "$OUTPUT" --run "$RUN" --base "$BASE" --head HEAD --out "$work/run")
         [ -n "$MIN_EFFECT" ] && args+=(--min-effect "$MIN_EFFECT")
@@ -235,6 +269,79 @@ runs:
         PY
         cat "$report" >> "$GITHUB_STEP_SUMMARY"
         cat "$report"
+        exit "$rc"
+    # ledger-append runs in its own job, after bench mode, so the job that runs the suite keeps a read-only token.
+    # It fetches the notes, adds the entry and pushes, retrying when another merge's job pushed first.
+    - if: inputs.mode == 'ledger-append'
+      id: ledger-append
+      shell: bash
+      env:
+        BENCHSANE_GITHUB_TOKEN: ${{ inputs.github-token }}
+        RUN_DIR: ${{ inputs.run-dir }}
+        FORCE: ${{ inputs.force }}
+      run: |
+        benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
+        if [ -z "$RUN_DIR" ] || [ ! -f "$RUN_DIR/bench.json" ]; then
+          echo "::error::ledger-append mode needs run-dir: bench mode's run-dir output, with bench.json in it"; exit 2
+        fi
+        head="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["refs"]["head"])' "$RUN_DIR/bench.json")"
+        # The token goes in a header for these git calls only; the empty value first drops any header actions/checkout left.
+        auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$BENCHSANE_GITHUB_TOKEN" | base64 | tr -d '\n')"
+        gitauth() { git -c "http.$GITHUB_SERVER_URL/.extraheader=" -c "http.$GITHUB_SERVER_URL/.extraheader=$auth" "$@"; }
+        ref=refs/notes/benchsane
+        for attempt in 1 2 3 4 5; do
+          if gitauth ls-remote --exit-code origin "$ref" > /dev/null; then
+            gitauth fetch -q origin "+$ref:$ref"
+          else
+            git update-ref -d "$ref" 2> /dev/null || true
+          fi
+          if [ "$FORCE" != "true" ] && git notes --ref="$ref" show "$head" > /dev/null 2>&1; then
+            echo "${head:0:12} already has a ledger entry; nothing to record (set force to replace it)"; exit 0
+          fi
+          args=(ledger append "$RUN_DIR")
+          [ "$FORCE" = "true" ] && args+=(--force)
+          benchsane "${args[@]}"
+          if gitauth push -q origin "$ref"; then
+            echo "Recorded ${head:0:12} in $ref" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          echo "push of $ref was rejected (attempt $attempt); fetching and trying again"; sleep $((attempt * 3))
+        done
+        echo "::error::couldn't push $ref after 5 attempts"; exit 1
+    - if: inputs.mode == 'ledger-status'
+      id: ledger-status
+      shell: bash
+      env:
+        SINCE: ${{ inputs.since }}
+        UNTIL: ${{ inputs.until }}
+        BUDGET: ${{ inputs.budget }}
+        FAIL: ${{ inputs.fail-over-budget }}
+        ALLOW_GAPS: ${{ inputs.allow-gaps }}
+      run: |
+        benchsane() { python3 -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv[0] = "benchsane"; from benchsane.cli import main; sys.exit(main())' "$GITHUB_ACTION_PATH/src" "$@"; }
+        if [ -z "$SINCE" ]; then echo "::error::ledger-status mode needs since, usually the last release tag"; exit 2; fi
+        ref=refs/notes/benchsane
+        if git ls-remote --exit-code origin "$ref" > /dev/null; then git fetch -q origin "+$ref:$ref"; fi
+        work="$RUNNER_TEMP/benchsane"; mkdir -p "$work"
+        args=(ledger status --since "$SINCE" --until "${UNTIL:-HEAD}")
+        [ -n "$BUDGET" ] && args+=(--budget "$BUDGET")
+        [ "$FAIL" = "true" ] && args+=(--fail-over-budget)
+        [ "$ALLOW_GAPS" = "true" ] && args+=(--allow-gaps)
+        set +e
+        benchsane "${args[@]}" --json > "$work/ledger-status.json"; rc=$?
+        set -e
+        if [ ! -s "$work/ledger-status.json" ]; then exit "$rc"; fi
+        python3 - "$work/ledger-status.json" "$work/ledger-status.md" <<'PY'
+        import json, os, sys
+        sys.path.insert(0, os.path.join(os.environ["GITHUB_ACTION_PATH"], "src"))
+        from benchsane import ledgerstore
+        s = json.load(open(sys.argv[1]))
+        open(sys.argv[2], "w").write("## benchsane ledger\n\n```\n" + ledgerstore.render(s) + "\n```\n")
+        over = "" if s["over_budget"] is None else str(len(s["over_budget"]))
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"over-budget={over}\ngaps={len(s['gaps'])}\n")
+        PY
+        cat "$work/ledger-status.md" >> "$GITHUB_STEP_SUMMARY"
+        cat "$work/ledger-status.md"
         exit "$rc"
     # comment mode runs in its own job, which never runs the PR's code: the job that does (bench, claim) keeps a
     # read-only token. The token reaches the script only through the environment, and the script never prints it.

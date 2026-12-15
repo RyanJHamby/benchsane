@@ -25,7 +25,17 @@ git fetch origin refs/notes/benchsane:refs/notes/benchsane
 benchsane ledger status --since v1.4.0 --budget 0.02 --fail-over-budget
 ```
 
-Run the `append` job with a concurrency group, so two merges don't push notes at the same time. If a push is rejected, fetch the notes again, append, and push again. `append` refuses a commit that already has an entry unless you pass `--force`.
+Two merges can finish their jobs at the same time. Don't serialize the append jobs with a concurrency group: GitHub keeps one pending job per group and cancels the rest, which leaves unmeasured merges. Instead, if a push is rejected, fetch the notes again, append, and push again (the Action does this). `append` refuses a commit that already has an entry unless you pass `--force`.
+
+## GitHub Actions
+
+[action/ledger.workflow.yml](action/ledger.workflow.yml) records every push to `main` with no other setup:
+
+- **bench** (read-only token) runs your suite in bench mode. On a push, `base` defaults to the commit `main` was at before the push (`github.event.before`), so a push of several commits becomes one entry spanning all of them, and the chain has no holes. It uploads the run directory (output `run-dir`) as an artifact.
+- **record** (`contents: write`, never runs your code) downloads the run directory and uses `mode: ledger-append`. The Action verifies the run, fetches `refs/notes/benchsane`, adds the entry and pushes, retrying up to five times when another merge's job pushed first. A re-run of the same workflow finds the entry and does nothing (`force: true` replaces it). The token is passed to these git calls only, so checkout can keep `persist-credentials: false`.
+- **release-check** runs by hand before a release (`workflow_dispatch` with `since`) and uses `mode: ledger-status` with `budget` and `fail-over-budget`. The result goes to the job summary, with outputs `over-budget` and `gaps`.
+
+A push that creates the branch has no earlier commit, so bench mode stops and asks for `base`. A force-push whose earlier commit isn't an ancestor of the new one can't be recorded (`append` refuses it) and shows up as a gap.
 
 ## Gaps, spans and history
 
