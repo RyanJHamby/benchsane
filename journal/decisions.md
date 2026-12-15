@@ -225,3 +225,16 @@ Committed before the calibration run that checks it is dispatched. Exploratory w
 - Cause, found afterwards (exploratory): the bootstrap SE is conservative (spread ratio 0.80–0.93), but the Linux A/A pools have a mean of +0.06% to +0.13% per change (z up to +1.7). A sum over K changes grows that by K while its noise grows by √K. Subtracting each pool's mean (diagnosis only) brings every cell to 4.0% or below.
 - Next: a cumulative gate needs a per-change tolerance or a measured A/A control before it can claim 5%. That is a new pre-registration and a new run, not a tweak to this one.
 
+## 2026-12-15 (pre-registration: ledger check 2)
+
+Committed and pushed before the calibration run that scores it is dispatched.
+
+- **Why a second check.** Check 1 failed on run 49289597850 because the Linux A/A pools leaned +0.06 to +0.13% per change. That lean is chance, not runner bias: in the calibrate workflow both arms run the same command and each pair's order is shuffled, so a trial and its mirror (every log-ratio negated) are equally likely and the true mean is zero. The pool means also change sign across runs: ubuntu-latest at n=10 is +0.131% (z +1.4), -0.039% (z -0.6) and -0.061% (z -0.9) on runs 49289597850, 48699042389 and 49049675601. Check 1 drew K of 1000 trials as they were, so a chance pool mean m moved a K-change sum by K*m. Re-sampling chance pools from the symmetrized data of run 49289597850 (exploratory, 200 pools per cell) put check 1's per-cell chance of reading over 5% at 0-20% when the method's own rate is 2-4%.
+- **Options considered.** A per-change tolerance would make the test blind to slow creep to fix a lean that has a known mean of zero. An A/A control at each release needs many more A/A pairs than changes to estimate a bias K times over. A cap on K doesn't help: arm n=16 K=10 was also over 5%. None of the three fixes the cause, which is in the checker, not the method.
+- **Method: unchanged.** `src/benchsane/ledger.py` as in the 2026-12-14 entry. No tolerance, no K cap.
+- **Checker: `scripts/ledger_check2.py`.** Same cells (n in {10, 16, 30}, K in {10, 20, 50}), 4000 chains per cell, alpha 0.05 and the same two bars. The only change: each A/A trial picked into a chain gets an independent random sign. Planted 1% chains are not flipped and have no bar. Exploratory runs of check 2 on the three earlier datasets all pass (Linux max 4.1%, 4.7%, 4.2%). Those outputs are committed in docs/calibration/ledger-check2-exploratory-*.txt and are not evidence for the claim.
+- **Data:** a fresh dispatch of the calibrate workflow on `main` with `trials: 200` (2000 A/A trials per runner label, twice check 1's pool).
+- **Scoring:** `python3 -I scripts/ledger_check2.py DIR` on the unpacked artifacts, unmodified. Check 1 (`scripts/ledger_check.py`) is also run on the same data and reported without a bar.
+- **Pass bars (Linux only), unchanged:** (1) A/A "slower" at most 5% in every cell; (2) at a true drift equal to the budget (2% and 5%), "over budget" at most 5% in every cell. macOS is reported without a bar.
+- **If a bar fails:** no ledger rate is published, and the failure is recorded here. There is no third try on this design without a new entry explaining why.
+
