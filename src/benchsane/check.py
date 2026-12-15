@@ -19,6 +19,7 @@ calibration file is given. Elsewhere they become inconclusive and the reason say
 from __future__ import annotations
 
 import contextlib
+import math
 import os
 import platform
 import shlex
@@ -29,6 +30,7 @@ from typing import Any
 
 from . import evidence as evidence_mod
 from . import formats
+from . import referee as referee_mod
 from .ab import run_ab
 from .stats import ratio_ci
 
@@ -130,8 +132,13 @@ def worktrees(refs: dict[str, str], setup: str | None = None, repo: str = ".",
 
 def run_check(cmd: str, base: str, head: str, claim: dict[str, Any], runs: int = 30, warmup: int = 2, setup: str | None = None,
               seed: int | None = None, calibration: dict[str, Any] | None = None, repo: str = ".", out: str | None = None,
-              progress: Callable[[int, int], None] | None = None, timeout: float | None = 3600) -> dict[str, Any]:
-    """claim is a classify()/parse_claim() dict with direction and ratio (ratio may be None)."""
+              progress: Callable[[int, int], None] | None = None, timeout: float | None = 3600,
+              variants: int | None = None, exploration_runs: int = 10) -> dict[str, Any]:
+    """claim is a classify()/parse_claim() dict with direction and ratio (ratio may be None).
+
+    With `variants` (how many variants the claimant tried, each measured `exploration_runs` times), the result also
+    gets a "referee" section: the speedup a search that size would report with no real change (see referee.py).
+    """
     with worktrees({"base": base, "head": head}, setup, repo) as (_root, shas, dirs):
         result, env = run_ab(cmd, cmd, runs=runs, warmup=warmup, seed=seed, out=out, progress=progress,
                              cwds=(dirs["base"], dirs["head"]), timeout=timeout)
@@ -147,7 +154,7 @@ def run_check(cmd: str, base: str, head: str, claim: dict[str, Any], runs: int =
                                                        "--cmd", cmd, "--claim", _claim_arg(claim),
                                                        "--runs", str(runs), "--seed", str(result["design"]["seed"])]
                               + (["--setup", setup] if setup else []))
-    return {
+    out_result = {
         "schema": SCHEMA_CHECK, "tool": formats.tool(), "created_at": formats.now(),
         "claim": {k: claim.get(k) for k in ("text", "direction", "ratio", "basis")},
         "refs": shas, "command": cmd, "setup": setup,
@@ -156,6 +163,11 @@ def run_check(cmd: str, base: str, head: str, claim: dict[str, Any], runs: int =
         "verdict": verdict, "reason": reason,
         "evidence": block,
     }
+    if variants is not None:
+        logs = [math.log(y / x) for x, y in zip(a, b)]
+        out_result["referee"] = referee_mod.assess(logs, claim, verdict, variants, exploration_runs,
+                                                   seed=result["design"]["seed"])
+    return out_result
 
 
 def _pct(r: float) -> str:
@@ -171,6 +183,8 @@ def render(c: dict[str, Any]) -> str:
              f"- Claim: {cl.get('text') or cl['direction']}{claimed}",
              measured,
              f"- Refs: base {c['refs']['base'][:12]}, head {c['refs']['head'][:12]}; command `{c['command']}`"]
+    if c.get("referee"):
+        lines.append(referee_mod.render(c["referee"]))
     if not c["host_calibrated"]:
         lines.append("- This host isn't calibrated, so verdicts against the claim are withheld. Run on a Linux GitHub runner or pass --calibration.")
     lines += ["", evidence_mod.render(c["evidence"])]
