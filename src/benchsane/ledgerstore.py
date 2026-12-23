@@ -26,8 +26,20 @@ from . import ledger, runrecord
 NOTES_REF = "refs/notes/benchsane"
 
 
-def _git(args: list[str], repo: str, data: str | None = None) -> str:
-    return subprocess.run(["git", *args], cwd=repo, input=data, check=True, capture_output=True, text=True).stdout
+def _git(args: list[str], repo: str, data: str | None = None, env: dict[str, str] | None = None) -> str:
+    return subprocess.run(["git", *args], cwd=repo, input=data, check=True, capture_output=True, text=True, env=env).stdout
+
+
+def _identity_env(repo: str) -> dict[str, str] | None:
+    """An identity for the notes commit when git has none, as on CI runners; None keeps the user's own."""
+    try:
+        for var in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+            _git(["var", var], repo)
+    except subprocess.CalledProcessError:
+        name, email = "benchsane", "noreply@benchsane.invalid"
+        return {**os.environ, "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
+                "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
+    return None
 
 
 def rev(ref: str, repo: str = ".") -> str:
@@ -76,7 +88,8 @@ def append(path: str, repo: str = ".", force: bool = False) -> dict[str, Any]:
         raise ValueError(f"base {base[:12]} is not an ancestor of head {head[:12]}") from None
     if read(head, repo) is not None and not force:
         raise ValueError(f"{head[:12]} already has a ledger entry; use --force to replace it")
-    _git(["notes", f"--ref={NOTES_REF}", "add", "-f", "-F", "-", head], repo, data=json.dumps(e, sort_keys=True) + "\n")
+    _git(["notes", f"--ref={NOTES_REF}", "add", "-f", "-F", "-", head], repo, data=json.dumps(e, sort_keys=True) + "\n",
+         env=_identity_env(repo))
     return e
 
 

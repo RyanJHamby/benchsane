@@ -174,3 +174,17 @@ def test_bench_on_a_branch_creating_push_explains(tmp_path, origin):
 def test_bench_base_falls_back_to_the_push_before_commit():
     text = (Path(__file__).resolve().parents[1] / "action.yml").read_text()
     assert "BASE: ${{ inputs.base || github.event.pull_request.base.sha || github.event.before }}" in text
+
+
+def test_append_works_on_a_runner_with_no_git_identity(tmp_path, origin):
+    # A hosted runner has no user.name or user.email, and actions/checkout sets neither.
+    bare, (c0, c1, *_) = origin
+    run = bench_push(tmp_path, bare, c0, c1, "anon")
+    repo = clone(tmp_path, bare, "record-anon")
+    git(repo, "config", "--unset", "user.email")
+    git(repo, "config", "--unset", "user.name")
+    git(repo, "config", "user.useConfigOnly", "true")  # fail like the runner, even where git could guess one
+    p, _, _ = step(tmp_path, "ledger-append", repo, RUN_DIR=str(run), FORCE="false")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert c1 in remote_notes(bare)
+    assert git(bare, "log", "-1", "--format=%an <%ae>|%cn <%ce>", REF) == "|".join(["benchsane <noreply@benchsane.invalid>"] * 2)

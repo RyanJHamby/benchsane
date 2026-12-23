@@ -4,6 +4,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+### Fixed
+- `ledger append`, and the Action's `ledger-append` mode, no longer fail with "Author identity unknown" on CI runners, which have no git user name or email. The note is then committed as `benchsane`; a configured identity is used as before.
+
 ## 0.3.0 - 2026-12-22
 
 The main additions: a regression ledger that adds up small slowdowns across merges, parity verdicts (`--margin`), search-aware refereeing of speed claims, `init-ci`, one PR comment kept up to date, nine more benchmark formats, verifiable run records, and machine-state checks around every bench. Two defaults changed: `bench` now reports changes from 3% (it was 1%), and the Action runs from its own checkout instead of pip-installing. See Changed.

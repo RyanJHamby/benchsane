@@ -70,6 +70,14 @@ def test_append_and_status_find_creep_and_attribute_it(repo):
     assert "largest contributions" in ledgerstore.render(s)
 
 
+def test_append_keeps_the_configured_identity(repo):
+    root, shas = repo
+    ledgerstore.append(put(root, shas[0], shas[1]))
+    out = subprocess.run(["git", "log", "-1", "--format=%an <%ae>", ledgerstore.NOTES_REF], cwd=root, check=True,
+                         capture_output=True, text=True).stdout.strip()
+    assert out == "t <t@example.invalid>"
+
+
 def test_gaps_spanning_entries_and_overlaps(repo):
     root, shas = repo
     ledgerstore.append(put(root, shas[0], shas[1]))
