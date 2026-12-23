@@ -4,6 +4,10 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-22
+
+The main additions: a regression ledger that adds up small slowdowns across merges, parity verdicts (`--margin`), search-aware refereeing of speed claims, `init-ci`, one PR comment kept up to date, nine more benchmark formats, verifiable run records, and machine-state checks around every bench. Two defaults changed: `bench` now reports changes from 3% (it was 1%), and the Action runs from its own checkout instead of pip-installing. See Changed.
+
 ### Added
 - The Action records merges in the ledger. On a push, bench mode's `base` defaults to the commit the branch was at before the push, and a new `run-dir` output hands the run to `mode: ledger-append`, which verifies it, fetches `refs/notes/benchsane`, adds the entry and pushes, retrying when another job pushed first; a re-run is a no-op unless `force`. `mode: ledger-status` (`since`, `until`, `budget`, `fail-over-budget`, `allow-gaps`; outputs `over-budget`, `gaps`) is the release check. docs/action/ledger.workflow.yml is the recipe, and docs/maintainers/ledger.workflow.yml records benchsane's own merges once `scripts/sync-github.sh` installs it.
 - The regression ledger: `benchsane ledger append RUN` stores a bench run of a merged change as a git note (`refs/notes/benchsane`, `benchsane.ledger-entry/v1`). `benchsane ledger status --since TAG [--budget B]` adds up first-parent history per benchmark: drift with a 95% interval, Holm-corrected slower and over-budget calls, the largest contributing merges, and gaps, overlaps and environment changes. `--fail-over-budget` exits 6 when over budget and 7 on unmeasured merges (`--allow-gaps`). Error rates come from the pre-registered check on run 49453479783; docs/LEDGER.md has them and the one-look-per-release rule.
@@ -23,6 +27,25 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - `scripts/readiness.sh`: the must-pass release checks as code (offline install of the wheel, version pins, PyPI-safe links, try-it twice, bench on a planted slowdown, `verify` on an untouched and a tampered run, every schema, the Action's from-source path, the numbers registry), writing a JSON report. `--published X.Y.Z` checks PyPI, the tag, pip, uvx and the Action's clone line after a release. The release workflow template runs both: the first gates publishing, the second runs after it.
 - `--timeout` on `bench` and `check` (default 3600 s per suite or command run) and on `ab` (off by default). A hung run is stopped with its whole process group and the job fails with a message, instead of sitting until the CI job's own limit.
 - `evidence verify` also checks the claim sentence: a block whose sentence was edited (a different verdict or interval than its numbers give) fails.
+- `bench` counterbalances run order: blocks come in pairs, one base-first and one head-first, so carryover from the previous run (caches, JIT, GC, heat) cancels instead of averaging out. `design.order` is `counterbalanced_pairs`.
+- `bench` measures order effects per benchmark (exact permutation test) and notes any benchmark that changes when it runs second (`order_effects` in bench.json).
+- `bench` snapshots machine state before and after (mean CPU frequency, hottest sensor, governor, turbo, thermal throttle count, load, NVIDIA clocks, temperature, power and clock-limit reasons) in `machine`, and notes any change in the verdict. It also notes per-benchmark drift between halves.
+- `bench` also records VM steal time, container CPU-quota throttling, major page faults, swap-ins and the kernel clock source before and after, and says in the verdict when any of them interfered. It notes benchmarks reporting under 0.5 ns per iteration (work optimized away).
+- `bench` notes bimodal benchmarks (two clear clusters of runs, a conservative gap test: 0.02–0.5% false positives on unimodal simulated data) and stores the full environment capture in `env`. The summary explains that no-detectable-difference bounds the change by the interval.
+- `doctor` checks that the TSC is invariant (`constant_tsc`, `nonstop_tsc`) and measures timer resolution and the cost of one timer read.
+- `doctor` detects ARM big.LITTLE cores (by `cpu_capacity`) and Apple Silicon performance and efficiency cores, and reports a macOS CPU speed limit. `bench` records AMD GPU temperature, clocks and power with `rocm-smi`.
+- `docs/MACHINE-STATE.md`: every source of machine change (clocks, frequency, heat, cores, VMs, containers, warm-up, layout, GPUs) and whether benchsane cancels it, detects it, or leaves it to you. `docs/USE-CASES.md`: workloads and environments with their coverage. cbdr added to the comparison.
+- `bench --cpus 2-5` pins the suite to CPUs (Linux). `doctor` flags hybrid P/E-core CPUs and prints the performance cores to pin to.
+- Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane`, then `/plugin install benchsane@benchsane`, installs the Skill and the MCP server together. Codex setup in the README.
+- `docs/CI.md` and `ci/`: a GitLab CI/CD component, a Jenkinsfile and a Forgejo/Gitea workflow, all running `benchsane bench`.
+- `docs/COMPARISON.md`: benchsane next to github-action-benchmark, Bencher and CodSpeed, with an FAQ. `llms.txt` summarizes the project for LLMs.
+- `scripts/distribute.sh` (maintainer): repository topics, MCP Registry publishing and the GitLab component.
+- `tests/test_crosscheck_reference.py`: the sign-test p-values, sign-test intervals, Holm adjustment and minimum block count are checked against SciPy's exact binomial test and quantiles, Holm's 1979 sequential procedure, and a coverage simulation. SciPy joins the `dev` extra.
+- README: badges, a one-minute try-it section and a Limits section. `CODE_OF_CONDUCT.md`.
+- benchsane benchmarks itself on every PR (`benchmarks/selfbench.py`, workflow in `docs/maintainers/selfbench.workflow.yml`), as a live example of the Action.
+- A test that every pinned version (server.json, plugin, docs, CITATION.cff, CI templates) matches the package version.
+- Supply chain: OpenSSF Scorecard and zizmor workflows, SHA-pinned actions in the calibration workflow, issue templates (bug, false alarm, feature), a fuller PR template, `CITATION.cff`, a deprecation policy in STABILITY.md and an Action SHA-pin recipe in USING-AT-WORK.md.
+- Maintainer scripts: `scripts/release.sh` accepts release candidates (`0.4.0rc1`, published as GitHub pre-releases, floating tags untouched), refuses to tag a commit whose CI isn't green, moves the `v0` and `v0.3` tags only after a successful publish, and rolls them back with `--point`. `scripts/repo-settings.sh` turns on Discussions, private vulnerability reporting, secret scanning, CodeQL and labels. `scripts/metrics.sh` records adoption numbers. Process in `docs/maintainers/RELEASING.md`.
 
 ### Fixed
 - `cargo` results in throughput units (ending `/s`, such as `MS/s`) are bigger-is-better, as `go` already was; they were judged as if lower were better. JMH throughput modes (`ops/…`) are bigger-is-better too, unlike github-action-benchmark.
@@ -48,6 +71,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - The "Detectable on this runner" table lists the 10 noisiest benchmarks first and summarizes the rest; a 73-benchmark suite printed all 73 rows. bench.json still has every value.
 - `bench` on a src-layout Python project (`src/<package>` plus `pyproject.toml`, `setup.py` or `setup.cfg`) could compare the main checkout's code with itself: an editable install made in the main checkout points every worktree's imports back at the main checkout, so a real slowdown read as no change. `bench` now puts each worktree's `src/` first on `PYTHONPATH` for `setup` and the suite, records `design.python_src_path`, says so in the report, and hints at building in `setup` if the import then fails.
 - When more than three benchmarks are bimodal, or more than three drifted, the report gives one note for each kind, listing them worst first, instead of one note per benchmark (a 116-benchmark suite printed 21).
+- `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
 
 ### Changed
 - `bench` reports changes from 3% by default (`--min-effect 0.03`; the Action's `min-effect` input now defaults to empty, meaning 0.03 for bench and 0.01 for compare; the GitLab component defaults to 0.03). In a field test on eight real projects' suites, separate worktree builds and code layout moved compiled benchmarks by 1–3.4% with no relevant code change. One A/A on a single commit flagged +1.4%, and untouched benchmarks were flagged when any file in the binary changed. Every planted slowdown of 7% or more was still caught. `compare` and `ab` keep 1%, since they time one binary or command. Pass `--min-effect 0.01` for the old behaviour.
@@ -56,37 +80,8 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 - Launch numbers now come from the pre-registered held-out calibration run 49049675601 (README, llms.txt, COMPARISON): 10 rounds on ubuntu-latest, 2.4% false alarms [1.5, 3.6], 81.3% of 10% slowdowns caught. The exploratory run's numbers stay registered under `exploratory_` keys and are shown side by side in docs/calibration/README.md. `scripts/reproduce.sh` checks every registered run and that the docs record each script's output verbatim (it found the METHODOLOGY table's rows out of the script's order, now fixed).
 - `bench --out` refuses a directory that already holds a run (exit 2). The Action and the GitLab, Forgejo and Jenkins examples clear their run directory first.
 - The GitHub Action no longer pip-installs benchsane. It runs from the Action's own checkout (benchsane is standard-library only), so a run downloads nothing: no build backend fetched from PyPI on every run, and it works on air-gapped and GHES runners and on system Pythons that refuse pip installs (PEP 668). Each step runs benchsane from the checkout through a shell function, and nothing is written to `GITHUB_ENV` or `GITHUB_PATH`. It now stops with a clear error when `python3` is older than 3.10.
-- Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing (history, comments, `jmh`, `benchmarkdotnet`, `julia`, `benchmarkluau`); 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (22 to 34 suite runs per job at the defaults, depending on suite size) and the measured detection rates up front.
+- Docs say what benchsane does without overclaiming: a fixed, measured false-alarm rate instead of "only real changes"; "migrating is a few lines" instead of "drop-in", with what's missing listed in MIGRATING.md; 119 knowledge cards, 41 source-checked; criterion needs `cargo bench -- --output-format bencher`. The README states the cost (22 to 34 suite runs per job at the defaults, depending on suite size) and the measured detection rates up front.
 - `docs/COMPARISON.md` credits prior same-job tools (asv continuous and Quansight's 2021 measurement, cbdr, tango, perfgate, zenbench, the openpgpjs PR-benchmark Action, benchstat, instruction counting) and says what benchsane adds.
-
-## 0.3.0 - 2026-12-18
-
-### Added
-- `bench` counterbalances run order: blocks come in pairs, one base-first and one head-first, so carryover from the previous run (caches, JIT, GC, heat) cancels instead of averaging out. `design.order` is `counterbalanced_pairs`.
-- `bench` measures order effects per benchmark (exact permutation test) and notes any benchmark that changes when it runs second (`order_effects` in bench.json).
-- `bench` snapshots machine state before and after (mean CPU frequency, hottest sensor, governor, turbo, thermal throttle count, load, NVIDIA clocks, temperature, power and clock-limit reasons) in `machine`, and notes any change in the verdict. It also notes per-benchmark drift between halves.
-- `bench` also records VM steal time, container CPU-quota throttling, major page faults, swap-ins and the kernel clock source before and after, and says in the verdict when any of them interfered. It notes benchmarks reporting under 0.5 ns per iteration (work optimized away).
-- `bench` notes bimodal benchmarks (two clear clusters of runs, a conservative gap test: 0.02–0.5% false positives on unimodal simulated data) and stores the full environment capture in `env`. The summary explains that no-detectable-difference bounds the change by the interval.
-- `doctor` checks that the TSC is invariant (`constant_tsc`, `nonstop_tsc`) and measures timer resolution and the cost of one timer read.
-- `doctor` detects ARM big.LITTLE cores (by `cpu_capacity`) and Apple Silicon performance and efficiency cores, and reports a macOS CPU speed limit. `bench` records AMD GPU temperature, clocks and power with `rocm-smi`.
-- `docs/MACHINE-STATE.md`: every source of machine change (clocks, frequency, heat, cores, VMs, containers, warm-up, layout, GPUs) and whether benchsane cancels it, detects it, or leaves it to you. `docs/USE-CASES.md`: workloads and environments with their coverage. cbdr added to the comparison.
-- `bench --cpus 2-5` pins the suite to CPUs (Linux). `doctor` flags hybrid P/E-core CPUs and prints the performance cores to pin to.
-
-- Claude Code plugin: `/plugin marketplace add RyanJHamby/benchsane`, then `/plugin install benchsane@benchsane`, installs the Skill and the MCP server together. Codex setup in the README.
-- `docs/CI.md` and `ci/`: a GitLab CI/CD component, a Jenkinsfile and a Forgejo/Gitea workflow, all running `benchsane bench`.
-- `docs/COMPARISON.md`: benchsane next to github-action-benchmark, Bencher and CodSpeed, with an FAQ. `llms.txt` summarizes the project for LLMs.
-- `scripts/distribute.sh` (maintainer): repository topics, MCP Registry publishing and the GitLab component.
-- `tests/test_crosscheck_reference.py`: the sign-test p-values, sign-test intervals, Holm adjustment and minimum block count are checked against SciPy's exact binomial test and quantiles, Holm's 1979 sequential procedure, and a coverage simulation. SciPy joins the `dev` extra.
-- README: badges, a one-minute try-it section and a Limits section. `CODE_OF_CONDUCT.md`.
-- benchsane benchmarks itself on every PR (`benchmarks/selfbench.py`, workflow in `docs/maintainers/selfbench.workflow.yml`), as a live example of the Action.
-- A test that every pinned version (server.json, plugin, docs, CITATION.cff, CI templates) matches the package version.
-- Supply chain: OpenSSF Scorecard and zizmor workflows, SHA-pinned actions in the calibration workflow, issue templates (bug, false alarm, feature), a fuller PR template, `CITATION.cff`, a deprecation policy in STABILITY.md and an Action SHA-pin recipe in USING-AT-WORK.md.
-- Maintainer scripts: `scripts/release.sh` accepts release candidates (`0.4.0rc1`, published as GitHub pre-releases, floating tags untouched), refuses to tag a commit whose CI isn't green, moves the `v0` and `v0.3` tags only after a successful publish, and rolls them back with `--point`. `scripts/repo-settings.sh` turns on Discussions, private vulnerability reporting, secret scanning, CodeQL and labels. `scripts/metrics.sh` records adoption numbers. Process in `docs/maintainers/RELEASING.md`.
-
-### Fixed
-- `bench` crashed with `OverflowError` when a benchmark had more than 1023 non-zero paired differences (`--runs` above 1023): the sign-test p-value divided by a float `2.0 ** n`. It now divides exact integers. Found by the new SciPy cross-check.
-
-### Changed
 - The release workflow attests provenance and the SBOM with `actions/attest`, replacing the deprecated `actions/attest-build-provenance` and `actions/attest-sbom`. `scripts/sync-github.sh` copies reviewed workflow files from `docs/maintainers/` into `.github/`.
 
 ## 0.2.0 - 2026-12-12
