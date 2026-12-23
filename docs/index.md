@@ -10,8 +10,8 @@ Python standard library only, no network calls, Apache-2.0.
 uvx benchsane init-ci --write   # detects your benchmark harness, writes .github/workflows/benchsane.yml
 ```
 
-On `ubuntu-latest`, in a [pre-registered held-out run](calibration/holdout-49049675601.md), 10 paired runs raised
-false alarms on 2.4% of unchanged benchmarks and caught 81.3% of real 10% slowdowns; 30 runs caught 99.9% of them.
+On `ubuntu-latest`, over [four calibration runs](calibration/four-runs.md), 10 paired runs raised false alarms on 1.5% to
+2.5% of unchanged benchmarks and caught 66.2% to 81.3% of real 10% slowdowns; 30 runs caught 97.6% to 100% of them.
 The cost is CI time: 22 to 34 suite runs per job at the defaults ([COST.md](COST.md)).
 
 ## Start here

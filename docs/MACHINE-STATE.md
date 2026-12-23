@@ -57,7 +57,7 @@ after the run it snapshots machine state, and it tests for order effects, drift 
 
 | Source | Status | What benchsane does |
 |---|---|---|
-| Runner-to-runner speed (1.81x and 2.34x on ubuntu-latest, two runs) | Cancelled | The reason benchsane exists: both sides run in the same job. [Data](calibration/threshold-vs-paired.md) |
+| Runner-to-runner speed (1.81x to 2.34x on ubuntu-latest, four runs) | Cancelled | The reason benchsane exists: both sides run in the same job. [Data](calibration/four-runs.md) |
 | Steal time (noisy neighbours) | Detected | Steal share during the run is noted when it reaches 2% |
 | CPU credits (t3, t4g burstable) | Detected in part | Shows up as steal and drift; kb card `cloud.burst` |
 | Container CPU quota (CFS throttling) | Detected | `doctor` reports the limit; throttle count and paused time during the run are noted |

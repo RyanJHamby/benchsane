@@ -10,8 +10,8 @@ jobs:
         with:
           fetch-depth: 0
       # Standard-library only: run from a shallow clone of the release tag. No pip, so it works on images whose
-      # system Python refuses pip installs (PEP 668). Or: pip install benchsane==0.3.0 in a venv.
-      - run: git clone --quiet --depth 1 --branch v0.3.0 https://github.com/RyanJHamby/benchsane.git /tmp/benchsane
+      # system Python refuses pip installs (PEP 668). Or: pip install benchsane==0.3.1 in a venv.
+      - run: git clone --quiet --depth 1 --branch v0.3.1 https://github.com/RyanJHamby/benchsane.git /tmp/benchsane
       - run: |
           rm -rf benchsane-run
           PYTHONPATH=/tmp/benchsane/src python3 -m benchsane bench \

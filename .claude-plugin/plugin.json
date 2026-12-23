@@ -1,7 +1,7 @@
 {
   "name": "benchsane",
   "displayName": "benchsane",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Sound benchmarking for coding agents: a Skill that keeps your agent from quoting unmeasured speedups, plus a read-only MCP server (machine fitness check, env capture, paired A/B compare, evidence verification, 119 knowledge cards, 41 source-checked).",
   "author": {
     "name": "Ryan Hamby",
@@ -33,7 +33,7 @@
         "--python",
         "3.12",
         "--from",
-        "benchsane[mcp]==0.3.0",
+        "benchsane[mcp]==0.3.1",
         "benchsane-mcp"
       ]
     }

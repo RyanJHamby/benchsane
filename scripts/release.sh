@@ -51,18 +51,24 @@ pkg=$(python3 -c 'import re;print(re.search(r"__version__ = \"(.+?)\"", open("sr
 [ "$pkg" = "$V" ] || die "package version is $pkg, not $V; merge the version bump first"
 grep -Eq "^## \[?$V\]?" CHANGELOG.md || die "CHANGELOG.md has no '## $V' section"
 [ -f .github/workflows/release.yml ] || die "no .github/workflows/release.yml on main; run scripts/maintainer-setup.sh first"
-if [ "${SKIP_CI_CHECK:-0}" != 1 ]; then
-  bad=$(gh api "repos/$REPO/commits/$(git rev-parse HEAD)/check-runs?per_page=100" \
-        --jq '[.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | map("\(.name): \(.status)/\(.conclusion)") | .[]')
-  [ -z "$bad" ] || die "checks on main's HEAD aren't all green (wait, or SKIP_CI_CHECK=1):
-$bad"
-fi
-
-# Re-running after a failure resumes: if v$V already points at HEAD on origin, skip tagging and follow its newest run.
+# Look at the tag before the CI gate: once v$V is on origin at HEAD the gate has already passed, and the release run's
+# own waiting pypi job would count as an unfinished check. Re-running then resumes that run.
 remote_sha=$(git ls-remote origin "refs/tags/v$V^{}" | cut -f1)
 head_sha=$(git rev-parse HEAD)
 if [ -n "$remote_sha" ] && [ "$remote_sha" != "$head_sha" ]; then
-  die "tag v$V already exists on origin at ${remote_sha:0:7}, not at main (${head_sha:0:7}); delete it first: git push origin :refs/tags/v$V && git tag -d v$V"
+  if gh api "repos/$REPO/releases/tags/v$V" --jq .html_url 2>/dev/null; then
+    die "benchsane $V is already released, from ${remote_sha:0:7}. Leave its tag alone; to release what's on main now, bump the version."
+  fi
+  die "tag v$V already exists on origin at ${remote_sha:0:7}, not at main (${head_sha:0:7}), and has no GitHub release. If $V isn't on PyPI either, delete the tag and re-run: git push origin :refs/tags/v$V && git tag -d v$V"
+fi
+if [ -z "$remote_sha" ] && [ "${SKIP_CI_CHECK:-0}" != 1 ]; then
+  # Every page: scheduled workflows add check runs to HEAD daily, and CI's own can fall off the first page.
+  checks=$(gh api --paginate "repos/$REPO/commits/$head_sha/check-runs?per_page=100" \
+           --jq '.check_runs[] | "\(.name): \(.status)/\(.conclusion)"')
+  grep -q '^test (' <<< "$checks" || die "CI hasn't started on main's HEAD yet; wait a minute and re-run"
+  bad=$(grep -Ev ': completed/(success|skipped|neutral)$' <<< "$checks" || true)
+  [ -z "$bad" ] || die "checks on main's HEAD aren't all green (wait, or SKIP_CI_CHECK=1):
+$bad"
 fi
 
 if [ -z "$remote_sha" ]; then

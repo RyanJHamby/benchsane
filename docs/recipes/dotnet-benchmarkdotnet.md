@@ -12,7 +12,7 @@ can't infer is marked `TODO`). Coding agents with the benchsane [Skill or MCP se
 do the same when asked to "add benchmark regression checks to CI".
 
 ```yaml
-# benchsane: benchmark regression check (dotnet-benchmarkdotnet). Written by `benchsane init-ci` 0.3.0.
+# benchsane: benchmark regression check (dotnet-benchmarkdotnet). Written by `benchsane init-ci` 0.3.1.
 # On each PR it runs the suite on the PR's base and head, alternating on one runner, and writes a
 # verdict per benchmark (slower, faster, or no real change) to the job summary.
 # Detected from: a .csproj references BenchmarkDotNet. Evidence: Parser tested on BenchmarkDotNet JSON; no field test of this workflow yet.
@@ -55,7 +55,7 @@ jobs:
 # benchsane: benchmark regression check (dotnet-benchmarkdotnet) on merge request pipelines.
 # Detected from: a .csproj references BenchmarkDotNet. Evidence: Parser tested on BenchmarkDotNet JSON; no field test of this workflow yet.
 include:
-  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
+  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.1
     inputs:
       tool: benchmarkdotnet
       run: "dotnet run -c Release --project Bench/Bench.csproj -- --filter '*' --job short --exporters json --artifacts bdn"

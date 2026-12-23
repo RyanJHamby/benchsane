@@ -13,7 +13,7 @@ benchsane bench --tool go --run "go test -bench . -run '^$' > output.txt" --outp
 - Exit codes: 0 no regression, 3 a benchmark got slower and `--fail-on-regression` was set, 5 parity wasn't shown with `--margin` and `--fail-unless-parity`, 2 a usage error.
 - To cap CI time, give a budget instead of a run count: `--budget-minutes 10`. Short per-run benchmark settings buy more runs in it; see [COST.md](COST.md).
 - `--tool` takes every github-action-benchmark name (`cargo`, `go`, `benchmarkjs`, `pytest`, `googlecpp`, `catch2`, `julia`, `jmh`, `benchmarkdotnet`, `benchmarkluau`, `customSmallerIsBetter`, `customBiggerIsBetter`) plus `hyperfine`, `pyperf`, `bmf` (Bencher Metric Format), `junit` and `csv`. [INPUT-FORMATS.md](INPUT-FORMATS.md) says what each reads.
-- No network access, no telemetry, standard library only. On an air-gapped network, install the wheel from your internal index or copy it in: `pip install benchsane-0.3.0-py3-none-any.whl`.
+- No network access, no telemetry, standard library only. On an air-gapped network, install the wheel from your internal index or copy it in: `pip install benchsane-0.3.1-py3-none-any.whl`.
 
 ## GitHub Actions
 
@@ -29,7 +29,7 @@ As a CI/CD component:
 
 ```yaml
 include:
-  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
+  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.1
     inputs:
       tool: go
       run: go test -bench . -run '^$' > output.txt

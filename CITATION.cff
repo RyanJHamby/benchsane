@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use benchsane in research or published benchmarks, please cite it."
 title: "benchsane: calibrated, paired benchmark regression checks"
-abstract: "benchsane runs a pull request and its base commit on the same machine, in counterbalanced random order, and judges each benchmark with an exact sign-test interval, Holm-corrected across the suite. It is a drop-in for github-action-benchmark, a CLI for any CI system, and a Skill and read-only MCP server for coding agents."
+abstract: "benchsane runs a pull request and its base commit on the same machine, in counterbalanced random order, and judges each benchmark with an exact sign-test interval, Holm-corrected across the suite. It is a GitHub Action that reads github-action-benchmark formats, a CLI for any CI system, and a Skill and read-only MCP server for coding agents."
 type: software
 authors:
   - family-names: Hamby
@@ -9,8 +9,8 @@ authors:
 repository-code: "https://github.com/RyanJHamby/benchsane"
 url: "https://github.com/RyanJHamby/benchsane"
 license: Apache-2.0
-version: 0.3.0
-date-released: "2026-12-22"
+version: 0.3.1
+date-released: "2026-12-23"
 keywords:
   - benchmarking
   - performance regression

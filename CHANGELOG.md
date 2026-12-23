@@ -4,8 +4,18 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-23
+
+A fix release: recording merges in the ledger now works on GitHub's runners.
+
 ### Fixed
 - `ledger append`, and the Action's `ledger-append` mode, no longer fail with "Author identity unknown" on CI runners, which have no git user name or email. The note is then committed as `benchsane`; a configured identity is used as before.
+- The example workflows in docs/action/ and MIGRATING.md use `RyanJHamby/benchsane@v0`, the latest release, like the README and recipes. They pointed at `@main`, which can change between releases.
+- `CITATION.cff` and the repository description no longer call benchsane a drop-in for github-action-benchmark; the docs already say what migrating takes.
+- The docs quoted one calibration run, and it was the most favourable of four. The README, llms.txt, FAQ, COMPARISON, COST and index now give the range over all four runs on `ubuntu-latest`: at 10 rounds, 66.2% to 81.3% of real 10% slowdowns caught (it said 81.3%) and 1.5% to 2.5% false alarms, and a 110% threshold against a stored value fires on 20.5% to 38.1% of unchanged code (it said 20.5%). docs/calibration/four-runs.md has every run, and `scripts/reproduce.sh` checks all four.
+- README Limits and COMPARISON say where a plain rule does better: on Linux runners, alerting when the median of 10 same-job runs is over 105% of base catches more 10% slowdowns than benchsane does (`scripts/simple_rule.py`). On macOS runners it fires on 10% or more of unchanged code.
+- `scripts/distribute.sh` (maintainer): the GitLab step adds a commit to the published history instead of force-pushing, which GitLab's protected default branch rejects from the second release on; the MCP Registry step finds an openssl that supports Ed25519, which macOS's own may not.
+- `scripts/release.sh` (maintainer): re-running it while the PyPI step waits for approval resumes instead of failing on its own unfinished job; when the version is already released it says so instead of suggesting to delete the tag; and it refuses to tag before CI has started on the commit.
 
 ## 0.3.0 - 2026-12-22
 
