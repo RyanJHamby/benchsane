@@ -13,6 +13,7 @@ build/
 htmlcov/
 .DS_Store
 bench/runs/
+pinned-datasets/
 # added by agent-kit template
 .env
 .env.*

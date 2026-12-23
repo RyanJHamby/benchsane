@@ -246,3 +246,9 @@ Committed and pushed before the calibration run that scores it is dispatched.
 - Planted-1% chains over 50 changes: 83.2–100% caught on ubuntu-latest and 95.6–100% on arm, rising with n. Details: docs/calibration/ledger-check2-49453479783.md.
 - The ledger's error rates can now be quoted from this run with its caveats (one look per release, Python-loop workload, pooled chains). Check 1's failure on run 49289597850 stays on record.
 
+## 2026-12-23 (published rates move from one run to the range over four)
+
+- **What was wrong.** The README quoted held-out run 49049675601 alone: 81.3% of 10% slowdowns caught at 10 runs, and 20.5% false alarms for a 110% threshold. Scoring the two ledger runs with the same unmodified scripts gave 66.2% and 77.3% caught, and 38.1% and 35.8% for the threshold. The held-out run was the most favourable of the four on detection and the least harsh on thresholds.
+- **Why one run misled.** Its intervals treat 1,000 trials as independent, but they come from 10 jobs. Variation between draws of machines is larger than those intervals.
+- **Change.** User-facing docs give the range over all four runs and name the held-out value as one of them. Nothing about the method, defaults or verdicts changes.
+- **A plain rule beats the sign test on Linux** (`scripts/simple_rule.py`): median over 105% of base, 10 pairs in one job. It caught 90.8% to 95.7% of 10% slowdowns on ubuntu-latest with 1.4% to 4.9% false alarms. On macOS it fired on 10.0% to 12.6% of unchanged code. The cutoff was picked after seeing the data, so this is exploratory; the README and COMPARISON say so.

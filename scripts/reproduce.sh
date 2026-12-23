@@ -6,8 +6,8 @@
 #   bash scripts/reproduce.sh RUN           # one run, downloaded
 #   bash scripts/reproduce.sh RUN DIR       # one run, from artifacts you already extracted (DIR/<artifact>/<shard>/...)
 #
-# For each run registered in docs/numbers.json (48699042389, exploratory; 49049675601, the pre-registered held-out
-# run): fetch its pinned archive (tar sha256 checked), check the dataset digest, rerun every script its numbers come from, confirm each
+# For each run registered in docs/numbers.json (two from the ledger checks, the exploratory run and the pre-registered
+# held-out run): fetch its pinned archive (tar sha256 checked), check the dataset digest, rerun every script its numbers come from, confirm each
 # registered number appears in the fresh output exactly as registered, and confirm the docs record that output
 # verbatim. Prints OK per run and exits 0, or names each mismatch and exits 1. The archives are the workflow
 # runs' artifacts, re-packed by scripts/pin-datasets.sh because Actions artifacts expire. Needs python3 (3.10+).

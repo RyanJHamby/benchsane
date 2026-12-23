@@ -2,7 +2,7 @@
 
 Short answers to the questions people ask when they try to catch performance regressions in pull requests. Each
 answer says what [benchsane](https://github.com/RyanJHamby/benchsane) does and where it doesn't fit. Every rate
-quoted here comes from benchsane's own [pre-registered held-out calibration run](calibration/holdout-49049675601.md)
+quoted here comes from benchsane's own [four calibration runs](calibration/four-runs.md), given as a range over the runs,
 and is registered with its script in [numbers.json](numbers.json).
 
 ## How do I catch performance regressions in CI?
@@ -21,18 +21,18 @@ Per-language workflows: [Rust](recipes/rust-criterion.md), [Go](recipes/go.md), 
 ## Why do my benchmark alerts in GitHub Actions fire when nothing changed?
 
 Most alerts compare the PR's numbers with numbers stored from an earlier job, and each job can land on a faster or
-slower machine. In benchsane's calibration on `ubuntu-latest`, the fastest of ten jobs ran the same loop 1.81x faster
-than the slowest, and a 110% threshold against another job's value fired on 20.5% of unchanged code (32.6% in an
-earlier run). A threshold loose enough to stay quiet misses real regressions: github-action-benchmark's default 200%
-caught 1.0% of real 10% slowdowns in the same data. [Details](calibration/threshold-vs-paired.md).
+slower machine. In benchsane's calibration on `ubuntu-latest`, the fastest of ten jobs ran the same loop 1.81x to 2.34x
+faster than the slowest, and a 110% threshold against another job's value fired on 20.5% to 38.1% of unchanged code. A
+threshold loose enough to stay quiet misses real regressions: github-action-benchmark's default 200% caught 1.0% to 9.9%
+of real 10% slowdowns in the same data. [Details](calibration/four-runs.md).
 
 ## Are GitHub-hosted runners good enough for benchmarking?
 
-For catching regressions of about 10% and up, yes, if both commits run in the same job. With 10 paired runs,
-benchsane raised false alarms on 2.4% of unchanged benchmarks and caught 81.3% of real 10% slowdowns; with 30 runs
-it caught 99.9% of them. Small changes are harder: 10 runs caught 37.8% of real 5% slowdowns, 30 runs 91.4%. Those
-are single-benchmark rates; in a 40-benchmark suite the correction for many benchmarks lowers detection of a 10%
-slowdown at the default runs to 62.7%. macOS hosted runners are too noisy for small changes. A dedicated machine does
+For catching regressions of about 10% and up on Linux, yes, if both commits run in the same job. With 10 paired runs,
+benchsane raised false alarms on 1.5% to 2.5% of unchanged benchmarks and caught 66.2% to 81.3% of real 10% slowdowns;
+with 30 runs it caught 97.6% to 100% of them. Small changes are harder: 10 runs caught 27.0% to 37.8% of real 5%
+slowdowns, 30 runs 78.5% to 91.4%. Those are single-benchmark rates; in a 40-benchmark suite the correction for many
+benchmarks lowers detection of a 10% slowdown at the default runs to 45.9% to 62.7%. macOS hosted runners are too noisy for small changes. A dedicated machine does
 better: `benchsane calibrate` tells you what yours can detect.
 
 ## What's an alternative to github-action-benchmark?
@@ -80,7 +80,7 @@ write token. benchsane's optional PR comment is posted from a second job that ru
 
 ## How many benchmark runs do I need to detect a 5% regression?
 
-On `ubuntu-latest`, about 30 paired runs caught 91.4% of real 5% slowdowns for a single benchmark. Your suite and
+On `ubuntu-latest`, 30 paired runs caught 78.5% to 91.4% of real 5% slowdowns for a single benchmark. Your suite and
 runner differ: run `benchsane plan --from <A/A samples> --effect 0.05` or `benchsane calibrate` to size it.
 
 ## Why does a benchmark show as slower when I didn't touch it?

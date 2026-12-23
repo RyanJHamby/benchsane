@@ -1,11 +1,11 @@
 # Thresholds against a stored value vs paired runs: GitHub-hosted runners
 
-**Exploratory run.** These are the numbers the method and defaults were chosen on. The launch copy now quotes the pre-registered held-out run ([holdout-49049675601.md](holdout-49049675601.md)), and [both runs are side by side here](README.md#results-two-runs-side-by-side). This page re-analyses raw data that already exists: the
+**Exploratory run.** These are the numbers the method and defaults were chosen on. The README quotes the range over this and three later runs, [shown side by side here](four-runs.md). This page re-analyses raw data that already exists: the
 calibration workflow run [48699042389](https://github.com/RyanJHamby/benchsane/actions/runs/48699042389)
 (Dec 2026). That run had 29 jobs on three runner labels, each job doing 100 A/A trials plus planted slowdowns of a
 CPU-bound ~100 ms loop, at 30 interleaved base/head runs per trial.
 
-Reproduce: `bash scripts/reproduce.sh` downloads both runs from the pinned [calibration-data release](https://github.com/RyanJHamby/benchsane/releases/tag/calibration-data), checks their digests against
+Reproduce: `bash scripts/reproduce.sh` downloads every run from the pinned [calibration-data release](https://github.com/RyanJHamby/benchsane/releases/tag/calibration-data), checks their digests against
 [numbers.json](../numbers.json), reruns this analysis and the METHODOLOGY table, and confirms every published number. Or download the
 artifacts yourself and run `python scripts/threshold_vs_paired.py DIR`. The full output is at the bottom of this page.
 

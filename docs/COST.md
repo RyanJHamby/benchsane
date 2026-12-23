@@ -1,9 +1,9 @@
 # What a bench job costs, and how to get more out of the same CI minutes
 
 `bench` runs your whole suite on base and PR, alternating, 10 to 16 times each plus a warm-up round: 22 to 34 suite
-runs per job at the defaults. What a job can detect depends mostly on how many runs it gets. On `ubuntu-latest`, in the
-held-out calibration ([run 49049675601](calibration/holdout-49049675601.md)), 10 runs caught 37.8% of 5% slowdowns
-and 30 runs caught 91.4%, at the same false-alarm rate.
+runs per job at the defaults. What a job can detect depends mostly on how many runs it gets. On `ubuntu-latest`, over
+[four calibration runs](calibration/four-runs.md), 10 runs caught 27.0% to 37.8% of 5% slowdowns and 30 runs caught
+78.5% to 91.4%, with false alarms under 5% at both.
 
 Most suites spend far longer per run than this needs. Each run gives benchsane one number per benchmark, and the
 statistics come from the pairing across runs, not from inside one run. So the usual advice flips: make each suite run
@@ -65,9 +65,9 @@ is one host and one suite: run `benchsane bench --aa` with both settings on your
 ## 3. For suites, expect less per benchmark than the single-benchmark numbers
 
 The calibration numbers above are for one benchmark. With many benchmarks, Holm's correction asks more of each one,
-so the same runs catch less per benchmark. Re-scoring the same held-out trials at Holm's strictest step (the bar the
-most significant benchmark has to clear, `scripts/parity_rates.py` prints it), `ubuntu-latest` caught 10% slowdowns 81.3% of the time alone (10 runs), 67.9% in a
-10-benchmark suite (14 runs, the default for 10) and 62.7% in a 40-benchmark suite (16 runs, the default for 40). More runs per minute,
+so the same runs catch less per benchmark. Re-scoring the same trials at Holm's strictest step (the bar the
+most significant benchmark has to clear, `scripts/parity_rates.py` prints it), `ubuntu-latest` caught 10% slowdowns 66.2% to 81.3% of the time alone (10 runs), 51.4% to 67.9% in a
+10-benchmark suite (14 runs, the default for 10) and 45.9% to 62.7% in a 40-benchmark suite (16 runs, the default for 40). More runs per minute,
 as above, is how to win that back. `benchsane bench --aa` reports what your suite can detect on your runner.
 
 ## 4. Quieter machines

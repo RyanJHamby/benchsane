@@ -184,6 +184,9 @@ What this shows, plainly:
   the others caught 45–53%, and 75.5% of 10% slowdowns against 89–94%. Part of the gap is discreteness: with 10
   pairs, the exact sign test rejects only when 9 or 10 pairs agree, which happens by chance 2.15% of the time, so its
   real false-alarm rate sits well under 5%. At 30 runs the gap narrows to a few points.
+- **Even a plain rule catches more on Linux.** Alerting when the median of 10 runs is over 105% of base, in one job, catches
+  more 10% slowdowns than the sign test on hosted Linux runners, and breaks down on macOS. [Four runs, both
+  rules](calibration/four-runs.md#a-plain-rule-catches-more-on-linux).
 - **Why benchsane still uses it.** Its false-alarm bound holds exactly for any distribution of paired differences
   with median zero, with no assumption about shape. Wilcoxon assumes the differences are symmetric, the t-test
   leans on the mean (outliers move it), and Mann-Whitney throws away the pairing, so it doesn't cancel drift that
