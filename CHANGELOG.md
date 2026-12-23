@@ -12,6 +12,8 @@ A fix release: recording merges in the ledger now works on GitHub's runners.
 - `ledger append`, and the Action's `ledger-append` mode, no longer fail with "Author identity unknown" on CI runners, which have no git user name or email. The note is then committed as `benchsane`; a configured identity is used as before.
 - The example workflows in docs/action/ and MIGRATING.md use `RyanJHamby/benchsane@v0`, the latest release, like the README and recipes. They pointed at `@main`, which can change between releases.
 - `CITATION.cff` and the repository description no longer call benchsane a drop-in for github-action-benchmark; the docs already say what migrating takes.
+- README Limits: about 1 in 5 real 10% slowdowns pass at 10 rounds, matching the held-out rate quoted above it (81.3% caught). It still said 1 in 4, from the exploratory run.
+- `scripts/distribute.sh` (maintainer): the GitLab step adds a commit to the published history instead of force-pushing, which GitLab's protected default branch rejects from the second release on; the MCP Registry step finds an openssl that supports Ed25519, which macOS's own may not.
 - `scripts/release.sh` (maintainer): re-running it while the PyPI step waits for approval resumes instead of failing on its own unfinished job; when the version is already released it says so instead of suggesting to delete the tag; and it refuses to tag before CI has started on the commit.
 
 ## 0.3.0 - 2026-12-22

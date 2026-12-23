@@ -7,7 +7,7 @@
 #   bash scripts/distribute.sh pages          # docs site at ryanjhamby.github.io/benchsane (GitHub Pages from main:/docs)
 #   bash scripts/distribute.sh all
 #
-# Each step is safe to re-run. Needs: gh (all), openssl and mcp-publisher (mcp-registry), glab (gitlab).
+# Each step is safe to re-run. Needs: gh (all), an openssl with Ed25519 and mcp-publisher (mcp-registry), glab (gitlab).
 set -euo pipefail
 
 REPO="RyanJHamby/benchsane"
@@ -38,17 +38,27 @@ JSON
   gh api "repos/$REPO" --jq '"description: \(.description)\ntopics: \(.topics | join(", "))"'
 }
 
+# An openssl that can make Ed25519 keys: LibreSSL before 3.7 (macOS's own) can't, so try Homebrew's too.
+ed25519_openssl() {
+  local c
+  for c in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+    "$c" genpkey -algorithm Ed25519 >/dev/null 2>&1 && { echo "$c"; return; }
+  done
+  return 1
+}
+
 mcp_registry() {
-  need openssl
+  local ssl
+  ssl="$(ed25519_openssl)" || die "no openssl here can make Ed25519 keys (brew install openssl@3)"
   need mcp-publisher "brew install mcp-publisher"
   grep -q "\"version\": \"$VERSION\"" server.json || die "server.json isn't at version $VERSION"
   mkdir -p "$KEY_DIR"; chmod 700 "$KEY_DIR"
   key="$KEY_DIR/mcp-registry-$DOMAIN.pem"
   if [ ! -f "$key" ]; then
     say "Creating a signing key for $DOMAIN (kept at $key, never committed)"
-    openssl genpkey -algorithm Ed25519 -out "$key"; chmod 600 "$key"
+    (umask 077; "$ssl" genpkey -algorithm Ed25519 -out "$key.tmp") && mv "$key.tmp" "$key"
   fi
-  pub="$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | base64)"
+  pub="$("$ssl" pkey -in "$key" -pubout -outform DER | tail -c 32 | base64)"
   record="v=MCPv1; k=ed25519; p=$pub"
   if dig +short TXT "$DOMAIN" 2>/dev/null | tr -d '"' | grep -qF "$record"; then
     echo "DNS proof record already in place"
@@ -61,7 +71,7 @@ mcp_registry() {
       sleep 10
     done
   fi
-  priv="$(openssl pkey -in "$key" -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
+  priv="$("$ssl" pkey -in "$key" -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
   say "Publishing server.json $VERSION to the MCP Registry"
   mcp-publisher login dns --domain "$DOMAIN" --private-key "$priv"
   mcp-publisher publish
@@ -90,10 +100,15 @@ gitlab() {
   (
     cd "$work"
     git init -q -b main
-    git add -A
-    git -c commit.gpgsign=false commit -q -m "benchsane component $VERSION (from github.com/$REPO)"
     git remote add origin "https://gitlab.com/$project.git"
-    git -c credential.helper= -c credential.helper="!glab auth git-credential" push -q --force origin main
+    # Build on the published history: GitLab protects main against force pushes.
+    if git -c credential.helper= -c credential.helper="!glab auth git-credential" fetch -q origin main 2>/dev/null; then
+      git reset -q --soft FETCH_HEAD
+    fi
+    git add -A
+    git diff --cached --quiet 2>/dev/null || \
+      git -c commit.gpgsign=false commit -q -m "benchsane component $VERSION (from github.com/$REPO)"
+    git -c credential.helper= -c credential.helper="!glab auth git-credential" push -q origin main
     if git -c credential.helper= -c credential.helper="!glab auth git-credential" ls-remote --tags origin "refs/tags/$VERSION" | grep -q .; then
       echo "tag $VERSION already published"
     else

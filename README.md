@@ -182,7 +182,7 @@ The Action never needs a write token.
 ## Limits
 
 - **It costs CI time.** Each round runs your suite on both commits, so a job takes about two suite runs per round, for 10 to 16 rounds by default: 22 to 34 suite runs, depending on how many benchmarks the suite has.
-- **10 rounds miss some real regressions.** About 1 in 4 real 10% slowdowns and most 5% slowdowns passed at 10 rounds on hosted runners; use 30 rounds when small changes matter. A verdict of no real change bounds the change by its interval; it doesn't prove there is none.
+- **10 rounds miss some real regressions.** About 1 in 5 real 10% slowdowns and most 5% slowdowns passed at 10 rounds on hosted runners; use 30 rounds when small changes matter. A verdict of no real change bounds the change by its interval; it doesn't prove there is none.
 - **It judges the median.** A change that only moves rare tail events (p99 latency) can leave the median unchanged. Tail metrics are on the roadmap.
 - **It doesn't control the machine.** It detects and reports turbo, throttling, steal time, container throttling, clock-source switches, hybrid cores and GPU clock limits, and pairing cancels most of them; [MACHINE-STATE.md](https://github.com/RyanJHamby/benchsane/blob/main/docs/MACHINE-STATE.md) lists every source and what's yours to fix. GPU timing must be synchronized by your harness.
 - **Noisy runners raise the floor.** Shared runners don't break the false-alarm guarantee, but the smallest detectable change gets larger. `benchsane calibrate` tells you how large; dedicated runners do much better. macOS hosted runners are too noisy for small changes.
