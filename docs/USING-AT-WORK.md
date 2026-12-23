@@ -20,17 +20,17 @@ Check `/proc/cmdline` and the allowlisted flags (`CFLAGS`, `RUSTFLAGS`, `JAVA_TO
 Install an exact version or, for stronger guarantees, a commit:
 
 ```bash
-uvx benchsane@0.3.0 doctor
+uvx benchsane@0.3.1 doctor
 uvx --from git+https://github.com/RyanJHamby/benchsane@<commit-sha> benchsane doctor
 ```
 
 Pin the GitHub Action to a full commit SHA, with the tag as a comment so Dependabot and Renovate still offer updates:
 
 ```yaml
-- uses: RyanJHamby/benchsane@<40-char-sha> # v0.3.0
+- uses: RyanJHamby/benchsane@<40-char-sha> # v0.3.1
 ```
 
-Get the SHA with `git ls-remote https://github.com/RyanJHamby/benchsane refs/tags/v0.3.0^{}`. The floating tags `v0` and `v0.3` move to each release in that line, so they suit trying it out, not a locked-down pipeline. Every release wheel and sdist carries a provenance and SBOM attestation; check one with `gh attestation verify benchsane-0.3.0-py3-none-any.whl --repo RyanJHamby/benchsane`.
+Get the SHA with `git ls-remote https://github.com/RyanJHamby/benchsane refs/tags/v0.3.1^{}`. The floating tags `v0` and `v0.3` move to each release in that line, so they suit trying it out, not a locked-down pipeline. Every release wheel and sdist carries a provenance and SBOM attestation; check one with `gh attestation verify benchsane-0.3.1-py3-none-any.whl --repo RyanJHamby/benchsane`.
 
 If security policy requires it, mirror the repo internally and point at the mirror. Nothing in the code depends on the upstream URL, except the fallback command in the Skill's text.
 
@@ -52,7 +52,7 @@ For MCP, set the same variable in the server's config:
   "mcpServers": {
     "benchsane": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.3.0", "benchsane-mcp"],
+      "args": ["--python", "3.12", "--from", "benchsane[mcp]==0.3.1", "benchsane-mcp"],
       "env": { "BENCHSANE_KB_PATH": "/path/to/company-repo/bench-kb" }
     }
   }

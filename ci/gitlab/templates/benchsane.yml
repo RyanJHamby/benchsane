@@ -2,7 +2,7 @@
 # one runner, and fail only on changes that are real. Works on GitLab.com and self-managed GitLab.
 #
 #   include:
-#     - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
+#     - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.1
 #       inputs:
 #         tool: go
 #         run: go test -bench . -run '^$' > output.txt
@@ -12,7 +12,7 @@
 # benchsane is standard-library Python, so by default the job runs it from a shallow clone of the release tag
 # instead of pip-installing it. That works on images whose system Python refuses pip installs (PEP 668:
 # Debian, Ubuntu, golang:*) and on images with no pip at all. Air-gapped: point `install` at a mirror of the
-# repository, or at your package index, e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.3.0".
+# repository, or at your package index, e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.3.1".
 spec:
   inputs:
     tool:
@@ -43,7 +43,7 @@ spec:
       default: benchsane
     install:
       description: "How to get benchsane in the job; it is then run as python3 -m benchsane"
-      default: "git clone --quiet --depth 1 --branch v0.3.0 https://github.com/RyanJHamby/benchsane.git /tmp/benchsane && export PYTHONPATH=/tmp/benchsane/src"
+      default: "git clone --quiet --depth 1 --branch v0.3.1 https://github.com/RyanJHamby/benchsane.git /tmp/benchsane && export PYTHONPATH=/tmp/benchsane/src"
 ---
 "$[[ inputs.job-name ]]":
   stage: $[[ inputs.stage ]]

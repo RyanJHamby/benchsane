@@ -33,7 +33,7 @@ After:
   with:
     fetch-depth: 0            # benchsane needs the base commit too
 # ... your toolchain setup, unchanged ...
-- uses: RyanJHamby/benchsane@main
+- uses: RyanJHamby/benchsane@v0
   with:
     tool: go
     output-file-path: output.txt
@@ -141,7 +141,7 @@ benchsane keeps one comment on the PR and edits it on every push, like `comment-
     steps:
       - uses: actions/download-artifact@v8
         with: {name: benchsane-report}
-      - uses: RyanJHamby/benchsane@main
+      - uses: RyanJHamby/benchsane@v0
         with: {mode: comment, report-file: summary.md}
 ```
 

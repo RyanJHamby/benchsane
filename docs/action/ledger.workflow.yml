@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-      - uses: RyanJHamby/benchsane@main
+      - uses: RyanJHamby/benchsane@v0
         id: benchsane
         with:
           tool: go
@@ -52,7 +52,7 @@ jobs:
         with:
           name: benchsane-run
           path: benchsane-run
-      - uses: RyanJHamby/benchsane@main
+      - uses: RyanJHamby/benchsane@v0
         with:
           mode: ledger-append
           run-dir: benchsane-run
@@ -67,7 +67,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: RyanJHamby/benchsane@main
+      - uses: RyanJHamby/benchsane@v0
         with:
           mode: ledger-status
           since: ${{ inputs.since }}

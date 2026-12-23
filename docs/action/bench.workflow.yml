@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-      - uses: RyanJHamby/benchsane@main
+      - uses: RyanJHamby/benchsane@v0
         id: benchsane
         with:
           tool: go                                   # same names as github-action-benchmark
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: benchsane-report
-      - uses: RyanJHamby/benchsane@main
+      - uses: RyanJHamby/benchsane@v0
         with:
           mode: comment
           report-file: summary.md

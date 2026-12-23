@@ -6,7 +6,7 @@ exact, distribution-free test corrected for the size of the suite. It fails the 
 
 ```yaml
 include:
-  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
+  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.1
     inputs:
       tool: go                                   # any --tool name; see docs/INPUT-FORMATS.md
       run: go test -bench . -run '^$' > output.txt

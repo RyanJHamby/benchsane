@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run a repository's own benchmark suite on two git refs, interleaved, and say which changes are real.
 
-This is the drop-in upgrade path for github-action-benchmark users: the same `tool` names and output
+This is the upgrade path for github-action-benchmark users: the same `tool` names and output
 files, plus the command that produces them. Instead of comparing one PR run with a stored history
 point (where runner noise looks like regressions), both refs run alternately on the same machine:
 

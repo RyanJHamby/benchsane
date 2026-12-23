@@ -4,8 +4,15 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-23
+
+A fix release: recording merges in the ledger now works on GitHub's runners.
+
 ### Fixed
 - `ledger append`, and the Action's `ledger-append` mode, no longer fail with "Author identity unknown" on CI runners, which have no git user name or email. The note is then committed as `benchsane`; a configured identity is used as before.
+- The example workflows in docs/action/ and MIGRATING.md use `RyanJHamby/benchsane@v0`, the latest release, like the README and recipes. They pointed at `@main`, which can change between releases.
+- `CITATION.cff` and the repository description no longer call benchsane a drop-in for github-action-benchmark; the docs already say what migrating takes.
+- `scripts/release.sh` (maintainer): re-running it while the PyPI step waits for approval resumes instead of failing on its own unfinished job; when the version is already released it says so instead of suggesting to delete the tag; and it refuses to tag before CI has started on the commit.
 
 ## 0.3.0 - 2026-12-22
 

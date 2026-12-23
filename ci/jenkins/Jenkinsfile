@@ -11,7 +11,7 @@ pipeline {
         sh '''
           set -eu
           python3 -m venv .benchsane-venv
-          .benchsane-venv/bin/pip install --quiet benchsane==0.3.0
+          .benchsane-venv/bin/pip install --quiet benchsane==0.3.1
           rm -rf benchsane-run   # the workspace persists between builds; bench never reuses a run directory
           git fetch --quiet --no-tags origin "+refs/heads/${CHANGE_TARGET}:refs/remotes/origin/${CHANGE_TARGET}"
           .benchsane-venv/bin/benchsane bench \

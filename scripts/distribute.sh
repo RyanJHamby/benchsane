@@ -28,7 +28,7 @@ metadata() {
   local home="https://pypi.org/project/benchsane/"
   gh api "repos/$REPO/pages" >/dev/null 2>&1 && home="https://ryanjhamby.github.io/benchsane/"
   gh api -X PATCH "repos/$REPO" \
-    -f description="Benchmark regressions in CI you can trust: runs the PR and its base interleaved on one runner and flags only real changes. Drop-in for github-action-benchmark; GitLab, Jenkins, air-gapped; Skill + MCP for agents." \
+    -f description="Benchmark regressions in CI you can trust: runs the PR and its base interleaved on one runner, with a measured false-alarm rate. Reads github-action-benchmark formats; GitLab, Jenkins, air-gapped; Skill + MCP for agents." \
     -f homepage="$home" >/dev/null
   gh api -X PUT "repos/$REPO/topics" --input - >/dev/null <<'JSON'
 {"names":["benchmark","benchmarking","performance","performance-regression","regression-testing",

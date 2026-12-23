@@ -12,7 +12,7 @@ can't infer is marked `TODO`). Coding agents with the benchsane [Skill or MCP se
 do the same when asked to "add benchmark regression checks to CI".
 
 ```yaml
-# benchsane: benchmark regression check (cpp-google-benchmark). Written by `benchsane init-ci` 0.3.0.
+# benchsane: benchmark regression check (cpp-google-benchmark). Written by `benchsane init-ci` 0.3.1.
 # On each PR it runs the suite on the PR's base and head, alternating on one runner, and writes a
 # verdict per benchmark (slower, faster, or no real change) to the job summary.
 # Detected from: CMake or package manifest references Google Benchmark. Evidence: Google Benchmark field test (yse-soundengine fork): https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md#run-time
@@ -53,7 +53,7 @@ jobs:
 # benchsane: benchmark regression check (cpp-google-benchmark) on merge request pipelines.
 # Detected from: CMake or package manifest references Google Benchmark. Evidence: Google Benchmark field test (yse-soundengine fork): https://github.com/RyanJHamby/benchsane/blob/main/docs/MIGRATING.md#run-time
 include:
-  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.0
+  - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.1
     inputs:
       tool: googlecpp
       run: "./build/TODO_benchmark_binary --benchmark_min_time=0.05s --benchmark_format=json --benchmark_out=output.json > /dev/null"
