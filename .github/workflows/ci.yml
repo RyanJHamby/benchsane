@@ -8,7 +8,10 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs on PR branches only. On main every merge keeps its own run: the macOS job can wait a long
+  # time for a hosted macOS slot (a calibrate dispatch holds all of them), and a cancelled run marks main red without
+  # any test failing.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   test:
     # CI_RUNNER (repo variable) moves the Linux jobs to another runner label with no other change; macOS stays hosted.

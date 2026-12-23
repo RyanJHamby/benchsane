@@ -1,0 +1,74 @@
+# benchsane records its own merges in its regression ledger (docs/LEDGER.md): every push to main is measured
+# against the commit main was at before it, and the result is pushed as a git note under refs/notes/benchsane.
+# Installed by scripts/sync-github.sh as .github/workflows/ledger.yml (agents can't edit .github/).
+# Release check: Actions > ledger > Run workflow, with the last release tag as "since".
+name: ledger
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "Add up the drift since this ref (the last release tag)"
+        required: true
+permissions:
+  contents: read
+jobs:
+  bench:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./
+        id: bench
+        with:
+          tool: customSmallerIsBetter
+          output-file-path: selfbench.json
+          run: PYTHONPATH=src python3 benchmarks/selfbench.py selfbench.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchsane-run
+          path: ${{ steps.bench.outputs.run-dir }}
+          retention-days: 7
+
+  # Holds the write token; never runs the suite. No concurrency group: GitHub drops pending jobs in a group,
+  # which would leave unmeasured merges. The Action fetches, appends and retries the push instead.
+  record:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: benchsane-run
+          path: ${{ runner.temp }}/benchsane-run
+      - uses: ./
+        with:
+          mode: ledger-append
+          run-dir: ${{ runner.temp }}/benchsane-run
+
+  release-check:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./
+        with:
+          mode: ledger-status
+          since: ${{ inputs.since }}
+          budget: "0.02"
+          fail-over-budget: "true"
