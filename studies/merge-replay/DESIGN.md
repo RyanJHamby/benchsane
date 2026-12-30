@@ -89,3 +89,5 @@ a slowdown there may not come from the project's own code.
   - Predictions, new projects: medians at 110%, 35% to 65% false alarms; at 150%, 3% to 20%; at 200%, 1% to 8%. The first-run
     version alerts more often than the median version at every bar. benchsane's rate on the same jobs is under a tenth of the
     110% median rate.
+  - The new scoring code was then tried on the pilot's data, which came from one machine: medians at 110% alerted on 34% of pairs.
+    The predictions were written before that and were not changed.
