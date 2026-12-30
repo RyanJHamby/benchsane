@@ -1,0 +1,70 @@
+# Tests benchsane on other projects' real past merges (scripts/merge_replay.py). It clones them read-only and sends
+# them nothing. Installed by scripts/sync-github.sh as .github/workflows/replay.yml (agents can't edit .github/).
+# Run by hand from the branch that holds the job list. Those projects' code runs here, so the token can only read.
+name: replay
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Job list written by 'merge_replay.py pick'"
+        default: scripts/merge_replay_jobs.json
+      select:
+        description: "Only these job ids, comma-separated (empty for all)"
+        default: ""
+      only:
+        description: "Only these projects, comma-separated (a run takes at most 256 jobs)"
+        default: ""
+      seed:
+        description: "Run-order seed; use a new one to repeat a job"
+        default: "1"
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: matrix
+        env:
+          JOBS: ${{ inputs.jobs }}
+          SELECT: ${{ inputs.select }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          matrix="$(python3 scripts/merge_replay.py matrix "$JOBS" --select "$SELECT" --only "$ONLY")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+  replay:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 15 # leaves runners free for the other workflows
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install uv==0.11.32
+      - name: Replay
+        env:
+          JOBS: ${{ inputs.jobs }}
+          IDS: ${{ matrix.ids }}
+          SEED: ${{ inputs.seed }}
+        run: python scripts/merge_replay.py run "$JOBS" --ids "$IDS" --out replay-out --seed "$SEED" --work "$RUNNER_TEMP/replay"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: replay-${{ matrix.name }}
+          path: |
+            replay-out/*/result.json
+            replay-out/*/log.txt
+            replay-out/*/run/bench.json
+          retention-days: 30

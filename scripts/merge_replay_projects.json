@@ -1,0 +1,104 @@
+{
+ "ozzo-validation": {
+   "repo": "go-ozzo/ozzo-validation",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx -benchtime 50ms ./...",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./... > bench-out.txt"
+ },
+ "metro2": {
+   "repo": "moov-io/metro2",
+   "tool": "go",
+   "src": [
+     "pkg/*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx -benchtime 50ms ./pkg/file",
+   "run": "go test -run xxx -bench 'BenchmarkFile/Read_with_(unpacked_fixed|packed)_file' -benchtime 50ms ./pkg/file > bench-out.txt"
+ },
+ "ggc": {
+   "repo": "bmf-san/ggc",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx -benchtime 50ms ./...",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./... > bench-out.txt"
+ },
+ "go-fsimpl": {
+   "repo": "hairyhenderson/go-fsimpl",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx -benchtime 50ms ./filefs ./gitfs",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./filefs ./gitfs > bench-out.txt"
+ },
+ "typstyle": {
+   "repo": "typstyle-rs/typstyle",
+   "tool": "cargo",
+   "src": [
+     "crates/typstyle-core/src/*"
+   ],
+   "output": "bench-out.txt",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench -p typstyle-core --bench pretty_print --no-run",
+   "run": "cargo bench -q -p typstyle-core --bench pretty_print -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt",
+   "prepare": "cargo bench -p typstyle-core --bench pretty_print --no-run"
+ },
+ "jwt-hack": {
+   "repo": "hahwul/jwt-hack",
+   "tool": "cargo",
+   "src": [
+     "src/*"
+   ],
+   "output": "bench-out.txt",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench --bench jwt_benchmarks --no-run",
+   "run": "cargo bench -q --bench jwt_benchmarks -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt",
+   "prepare": "cargo bench --bench jwt_benchmarks --no-run"
+ },
+ "bigtree": {
+   "repo": "kayjan/bigtree",
+   "tool": "pytest",
+   "src": [
+     "bigtree/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python '.[all]' 'pytest<9' pytest-benchmark pytest-cov",
+   "run": ".v/bin/python -m pytest tests -k benchmark --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "xgi": {
+   "repo": "xgi-org/xgi",
+   "tool": "pytest",
+   "src": [
+     "xgi/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python '.[benchmark]'",
+   "run": ".v/bin/python -m pytest benchmarks/*.py --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "morecantile": {
+   "repo": "developmentseed/morecantile",
+   "tool": "pytest",
+   "src": [
+     "morecantile/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python . pytest pytest-benchmark",
+   "run": ".v/bin/python -m pytest tests/benchmarks.py --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "stac-fastapi": {
+   "repo": "stac-utils/stac-fastapi",
+   "tool": "pytest",
+   "src": [
+     "stac_fastapi/*/stac_fastapi/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python ./stac_fastapi/types ./stac_fastapi/api ./stac_fastapi/extensions pytest pytest-benchmark orjson httpx",
+   "run": ".v/bin/python -m pytest stac_fastapi/api/tests/benchmarks.py --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ }
+}
