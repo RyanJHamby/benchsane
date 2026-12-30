@@ -12,7 +12,8 @@ set -euo pipefail
 
 REPO="RyanJHamby/benchsane"
 DOMAIN="ryanjhamby.dev"                     # server.json's name is dev.ryanjhamby/benchsane
-GITLAB_NAMESPACE="${GITLAB_NAMESPACE:-ryanjhamby}"
+# Exact case: glab takes any other spelling of your username for a group, and fails to find it.
+GITLAB_NAMESPACE="${GITLAB_NAMESPACE:-RyanJHamby}"
 KEY_DIR="${BENCHSANE_KEY_DIR:-$HOME/.config/benchsane}"
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -71,7 +72,9 @@ mcp_registry() {
       sleep 10
     done
   fi
-  priv="$("$ssl" pkey -in "$key" -noout -text | grep -A3 'priv:' | tail -n +2 | tr -d ' :\n')"
+  # Everything between "priv:" and "pub:": how many lines that is depends on the openssl version.
+  priv="$("$ssl" pkey -in "$key" -noout -text | awk '/^priv:/{f=1;next} /^pub:/{f=0} f' | tr -d ' :\n')"
+  [[ "$priv" =~ ^[0-9a-f]{64}$ ]] || die "couldn't read the private key in $key from $ssl's output"
   say "Publishing server.json $VERSION to the MCP Registry"
   mcp-publisher login dns --domain "$DOMAIN" --private-key "$priv"
   mcp-publisher publish
@@ -82,12 +85,17 @@ gitlab() {
   need glab "brew install glab, then glab auth login"
   need git
   project="$GITLAB_NAMESPACE/benchsane"
-  grep -q "gitlab.com/$project/" docs/CI.md || die "docs/CI.md names a different GitLab path; set GITLAB_NAMESPACE or ask for the docs to be updated"
+  grep -qi "gitlab.com/$project/" docs/CI.md || die "docs/CI.md names a different GitLab path; set GITLAB_NAMESPACE or ask for the docs to be updated"
   say "GitLab project $project"
-  if ! glab api "projects/${project//\//%2F}" >/dev/null 2>&1; then
-    glab repo create "$project" --public \
-      --description "benchsane CI/CD component: benchmark regressions you can trust, measured on the MR and its base on one runner" >/dev/null
+  # GitLab refuses a catalog release from a project without a description.
+  local id="${project//\//%2F}" info
+  local about="benchsane CI/CD component: benchmark regressions you can trust, measured on the MR and its base on one runner"
+  if ! info="$(glab api "projects/$id" 2>/dev/null)"; then
+    glab repo create "$project" --public --skipGitInit --description "$about" >/dev/null
     echo "created https://gitlab.com/$project"
+  elif grep -qE '"description": *(""|null)' <<<"$info"; then
+    glab api -X PUT "projects/$id" -f description="$about" >/dev/null
+    echo "exists; added the missing description"
   else
     echo "exists"
   fi
@@ -112,7 +120,9 @@ gitlab() {
     if git -c credential.helper= -c credential.helper="!glab auth git-credential" ls-remote --tags origin "refs/tags/$VERSION" | grep -q .; then
       echo "tag $VERSION already published"
     else
-      git tag "$VERSION" && git -c credential.helper= -c credential.helper="!glab auth git-credential" push -q origin "$VERSION"
+      # With a message, this also works when git is set to sign tags. Separate lines, so a failure stops the script.
+      git tag -m "benchsane component $VERSION" "$VERSION"
+      git -c credential.helper= -c credential.helper="!glab auth git-credential" push -q origin "$VERSION"
       echo "pushed tag $VERSION; its pipeline publishes the catalog release"
     fi
   )
