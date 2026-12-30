@@ -1,8 +1,8 @@
 # benchsane for GitLab CI: run your benchmark suite on the merge request and its base, interleaved on
-# one runner, and fail only on changes that are real. Works on GitLab.com and self-managed GitLab.
+# one runner, and fail when a benchmark is measurably slower. Works on GitLab.com and self-managed GitLab.
 #
 #   include:
-#     - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.1
+#     - component: gitlab.com/ryanjhamby/benchsane/benchsane@0.3.2
 #       inputs:
 #         tool: go
 #         run: go test -bench . -run '^$' > output.txt
@@ -12,11 +12,11 @@
 # benchsane is standard-library Python, so by default the job runs it from a shallow clone of the release tag
 # instead of pip-installing it. That works on images whose system Python refuses pip installs (PEP 668:
 # Debian, Ubuntu, golang:*) and on images with no pip at all. Air-gapped: point `install` at a mirror of the
-# repository, or at your package index, e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.3.1".
+# repository, or at your package index, e.g. "pip install --index-url https://pypi.internal/simple benchsane==0.3.2".
 spec:
   inputs:
     tool:
-      description: "Output format: every github-action-benchmark name (cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, benchmarkluau, customSmallerIsBetter, customBiggerIsBetter), or hyperfine, pyperf, bmf, junit, csv. See docs/INPUT-FORMATS.md"
+      description: "Output format: every github-action-benchmark name (cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, benchmarkluau, customSmallerIsBetter, customBiggerIsBetter), or hyperfine, pyperf, bmf, junit, csv. See https://github.com/RyanJHamby/benchsane/blob/main/docs/INPUT-FORMATS.md"
     run:
       description: "Command that runs the suite and writes output-file-path; it runs in a checkout of each ref"
     output-file-path:
@@ -43,7 +43,7 @@ spec:
       default: benchsane
     install:
       description: "How to get benchsane in the job; it is then run as python3 -m benchsane"
-      default: "git clone --quiet --depth 1 --branch v0.3.1 https://github.com/RyanJHamby/benchsane.git /tmp/benchsane && export PYTHONPATH=/tmp/benchsane/src"
+      default: "git clone --quiet --depth 1 --branch v0.3.2 https://github.com/RyanJHamby/benchsane.git /tmp/benchsane && export PYTHONPATH=/tmp/benchsane/src"
 ---
 "$[[ inputs.job-name ]]":
   stage: $[[ inputs.stage ]]

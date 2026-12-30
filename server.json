@@ -8,13 +8,24 @@
     "source": "github"
   },
   "websiteUrl": "https://ryanjhamby.dev/",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "benchsane",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--from",
+          "value": "benchsane[mcp]==0.3.2"
+        },
+        {
+          "type": "positional",
+          "value": "benchsane-mcp"
+        }
+      ],
       "transport": {
         "type": "stdio"
       }
