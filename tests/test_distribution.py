@@ -17,6 +17,14 @@ def test_server_json_version() -> None:
     assert all(p["version"] == V for p in s["packages"])
 
 
+def test_server_json_starts_the_mcp_server() -> None:
+    # Clients run `uvx <runtimeArguments> <identifier>@<version>`. With no runtimeArguments that is the CLI, not the server.
+    [p] = json.loads((ROOT / "server.json").read_text())["packages"]
+    args = [x for a in p["runtimeArguments"] for x in (a.get("name"), a["value"]) if x]
+    assert p["runtimeHint"] == "uvx"
+    assert args == ["--from", f"benchsane[mcp]=={V}", "benchsane-mcp"]
+
+
 def test_readme_names_the_registry_entry() -> None:
     s = json.loads((ROOT / "server.json").read_text())
     assert f"<!-- mcp-name: {s['name']} -->" in (ROOT / "README.md").read_text()

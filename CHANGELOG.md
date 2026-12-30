@@ -4,7 +4,13 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+## 0.3.2 - 2026-12-30
+
+A fix release: installing the MCP server from the MCP Registry now works.
+
 ### Fixed
+- The MCP Registry entry (`server.json`) starts the MCP server. It named only the package, so a client that installs from the registry ran `uvx benchsane@0.3.1`, which is the command-line tool and exits with a usage error. The entry now says to run `benchsane-mcp` with the `mcp` extra. The README's MCP setup was not affected.
+- The GitLab component's README and template link to the input formats, which aren't in the GitLab project, and no longer say the job fails only on changes that are real: they link to the measured false-alarm rates.
 - `scripts/distribute.sh` (maintainer): the MCP Registry step reads the signing key correctly whichever way openssl wraps it. The GitLab step creates the project under the right account, adds a description when there is none (GitLab won't release a catalog component without one), tags when git is set to sign tags, and stops when tagging fails instead of printing "pushed tag".
 
 ## 0.3.1 - 2026-12-23
