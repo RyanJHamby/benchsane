@@ -2,8 +2,10 @@
 """Score merge-replay results. Usage: PYTHONPATH=src python3 studies/merge-replay/score.py RESULTS_DIR
 
 RESULTS_DIR holds one folder per comparison, as the replay workflow uploads them. DESIGN.md defines the measures.
+Leave the repeats of single alerts out of it: they are read separately.
 """
 import collections
+import itertools
 import json
 import random
 import statistics as st
@@ -43,6 +45,51 @@ def caught(bench, size):
     return st.mean(hits)
 
 
+def stored_rule(rows):
+    """Alerts against a stored result: the same commit timed in two different jobs, every ordered pair of jobs.
+
+    Returns {project: [pair, ...]}; a pair holds whether the CPU models match and, for medians and for first runs only,
+    each benchmark's ratio of current to stored, above 1 when the current one is worse.
+    """
+    held = collections.defaultdict(list)
+    for r, b in rows:
+        if b is not None:
+            for commit in {r["base"], r["head"]}:
+                held[r["project"], commit].append((r, b))
+    pairs = collections.defaultdict(list)
+    for (project, commit), jobs in held.items():
+        for (r1, old), (r2, new) in itertools.permutations(jobs, 2):
+            before = "base" if r1["base"] == commit else "head"
+            after = "head" if r2["head"] == commit else "base"
+            pair = {"same_cpu": old["host"]["cpu"] == new["host"]["cpu"], "median": [], "first run": []}
+            bigger = {b["name"]: b["bigger_is_better"] for b in new["benchmarks"]}
+            for name in sorted(set(old["raw"]) & set(new["raw"]) & set(bigger)):
+                a, z = old["raw"][name][before], new["raw"][name][after]
+                for how, x, y in (("median", st.median(a), st.median(z)), ("first run", a[0], z[0])):
+                    if x > 0 and y > 0:
+                        pair[how].append(x / y if bigger[name] else y / x)
+            pairs[project].append(pair)
+    return pairs
+
+
+def report_stored(rows):
+    pairs = stored_rule(rows)
+    if not pairs:
+        return
+    print(f"  stored result, same commit in two jobs: {len(pairs)} projects, {sum(map(len, pairs.values()))} ordered pairs, mean of projects")
+    rng = random.Random(1)
+    for how in ("median", "first run"):
+        for bar in (1.10, 1.50, 2.00):
+            by_project = {p: st.mean(max(x[how], default=0) > bar for x in xs) for p, xs in pairs.items()}
+            boot = sorted(st.mean(by_project[p] for p in rng.choices(sorted(pairs), k=len(pairs))) for _ in range(4000))
+            hit = st.mean(st.mean(st.mean(v * 1.1 > bar for v in x[how]) for x in xs if x[how]) for xs in pairs.values())
+            cpu = [[max(x[how], default=0) > bar for xs in pairs.values() for x in xs if x["same_cpu"] == want] for want in (True, False)]
+            split = ", ".join(f"{label} {st.mean(c):.1%} of {len(c)}" for label, c in zip(("same CPU", "different"), cpu, strict=True) if c)
+            print(f"    {how:<10}{bar:4.0%}: false alarms {st.mean(by_project.values()):6.1%} ({boot[100]:.1%} to {boot[3899]:.1%}); "
+                  f"10% slowdowns caught {hit:.1%}; {split}")
+    print("    by project, median at 110%:", ", ".join(f"{p} {st.mean(max(x['median'], default=0) > 1.1 for x in xs):.0%}" for p, xs in sorted(pairs.items())))
+
+
 def share(label, flags):
     if flags:
         lo, hi = wilson(sum(flags), len(flags))
@@ -74,6 +121,7 @@ def report(title, rows):
         for p, (five, ten) in table.items():
             print(f"    {p:<20} 5%: {five:4.0%}   10%: {ten:4.0%}   ({len(same[p][0]['benchmarks'])} benchmarks)")
         print(f"    mean of projects     5%: {st.mean(v[0] for v in table.values()):4.0%}   10%: {st.mean(v[1] for v in table.values()):4.0%}")
+    report_stored(rows)
     print("  every alert:")
     for r, b in rows:
         for a in alerts(b) if b else []:

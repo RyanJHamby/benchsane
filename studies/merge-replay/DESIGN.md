@@ -72,3 +72,20 @@ a slowdown there may not come from the project's own code.
 5. Mean sensitivity to a 10% slowdown: between 40% and 75%.
 
 ## Changes
+
+- 2026-12-30, before the workflow was installed and before any run on GitHub, two additions. Nothing above is removed.
+  - **Alerts against a stored result are scored too.** This is the common setup: one job's result is stored and a later job,
+    on another machine, is compared with it. Several jobs here time the same commit, so each ordered pair of them is a no-change
+    comparison. A pair alerts when any benchmark is worse by more than the bar: 110%, 150% or 200%. Two versions: the
+    median of a job's runs, as in the December study of six projects, and the first run only, as most setups store. Reported as
+    the plain mean of the projects, with an interval from resampling projects, split by same or different CPU model, and
+    with the share of simulated 10% slowdowns caught.
+  - **Each identical-code comparison runs twice, with seeds 1 and 2,** so every project has pairs even if the merges do not finish.
+    That is 8 per project, 248 in the new projects, all scored. Repeats of alerts and of quiet merges use seeds 3 and 4.
+  - Order: identical-code comparisons, then merges, then releases. The deadline is the evening of 2027-01-02 New York time. Whatever has
+    not finished is listed.
+  - Limits: the runs are shorter than most projects' own CI, and the suites are partly subsets, so this is not the rate those
+    projects see. The first-run version is noisier than a project's own single run; the median version is likely steadier.
+  - Predictions, new projects: medians at 110%, 35% to 65% false alarms; at 150%, 3% to 20%; at 200%, 1% to 8%. The first-run
+    version alerts more often than the median version at every bar. benchsane's rate on the same jobs is under a tenth of the
+    110% median rate.
