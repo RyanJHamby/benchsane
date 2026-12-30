@@ -68,7 +68,7 @@
      "bigtree/*.py"
    ],
    "output": "bench-out.json",
-   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python '.[all]' 'pytest<9' pytest-benchmark pytest-cov",
+   "setup": "uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python '.[all]' 'pytest<9' pytest-benchmark pytest-cov",
    "run": ".v/bin/python -m pytest tests -k benchmark --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
  },
  "xgi": {
@@ -78,7 +78,7 @@
      "xgi/*.py"
    ],
    "output": "bench-out.json",
-   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python '.[benchmark]'",
+   "setup": "uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python '.[benchmark]'",
    "run": ".v/bin/python -m pytest benchmarks/*.py --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
  },
  "morecantile": {
@@ -88,7 +88,7 @@
      "morecantile/*.py"
    ],
    "output": "bench-out.json",
-   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python . pytest pytest-benchmark",
+   "setup": "uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python . pytest pytest-benchmark",
    "run": ".v/bin/python -m pytest tests/benchmarks.py --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
  },
  "stac-fastapi": {
@@ -98,7 +98,330 @@
      "stac_fastapi/*/stac_fastapi/*.py"
    ],
    "output": "bench-out.json",
-   "setup": "uv venv -q .v && uv pip install -q -p .v/bin/python ./stac_fastapi/types ./stac_fastapi/api ./stac_fastapi/extensions pytest pytest-benchmark orjson httpx",
+   "setup": "uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python ./stac_fastapi/types ./stac_fastapi/api ./stac_fastapi/extensions pytest pytest-benchmark orjson httpx",
    "run": ".v/bin/python -m pytest stac_fastapi/api/tests/benchmarks.py --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "watchman": {
+   "repo": "moov-io/watchman",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./internal/stringscore ./internal/postalpool ./internal/norm",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./internal/stringscore ./internal/postalpool ./internal/norm > bench-out.txt"
+ },
+ "stringFormatter": {
+   "repo": "Wissance/stringFormatter",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx .",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms . > bench-out.txt"
+ },
+ "cordum": {
+   "repo": "cordum-io/cordum",
+   "tool": "go",
+   "src": [
+     "core/*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./core/audit ./core/controlplane/safetykernel ./core/controlplane/scheduler ./core/infra/store ./core/mcp ./core/mcp/outbound",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./core/audit ./core/controlplane/safetykernel ./core/controlplane/scheduler ./core/infra/store ./core/mcp ./core/mcp/outbound > bench-out.txt"
+ },
+ "git-bug": {
+   "repo": "git-bug/git-bug",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./cache ./entities/bug ./entity/dag ./tests",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./cache ./entities/bug ./entity/dag ./tests > bench-out.txt"
+ },
+ "k8shark": {
+   "repo": "phenixblue/k8shark",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./internal/archive ./internal/capture ./internal/server ./internal/store",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./internal/archive ./internal/capture ./internal/server ./internal/store > bench-out.txt"
+ },
+ "gubernator": {
+   "repo": "gubernator-io/gubernator",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx .",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms . > bench-out.txt"
+ },
+ "go-ipam": {
+   "repo": "metal-stack/go-ipam",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./pkg/service/test",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./pkg/service/test > bench-out.txt"
+ },
+ "signedxml": {
+   "repo": "moov-io/signedxml",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./xmlenc",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./xmlenc > bench-out.txt"
+ },
+ "PIMO": {
+   "repo": "CGI-FR/PIMO",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./internal/app/pimo ./pkg/findincsv",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./internal/app/pimo ./pkg/findincsv > bench-out.txt"
+ },
+ "gocloak": {
+   "repo": "Nerzal/gocloak",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "cd benchmarks && go test -run xxx -bench xxx .",
+   "run": "(cd benchmarks && go test -run xxx -bench '.' -benchtime 50ms .) > bench-out.txt"
+ },
+ "ferret": {
+   "repo": "MontFerret/ferret",
+   "tool": "go",
+   "src": [
+     "pkg/*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./pkg/vm ./pkg/parser ./pkg/formatter ./pkg/compiler/internal/optimization",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./pkg/vm ./pkg/parser ./pkg/formatter ./pkg/compiler/internal/optimization > bench-out.txt"
+ },
+ "ev-node": {
+   "repo": "evstack/ev-node",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./block/internal/executing",
+   "run": "go test -run xxx -bench 'BenchmarkProduceBlock' -benchtime 50ms ./block/internal/executing > bench-out.txt"
+ },
+ "openfga": {
+   "repo": "openfga/openfga",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "go test -run xxx -bench xxx ./internal/modelgraph ./internal/containers/... ./internal/planner ./internal/condition/eval ./internal/validation ./pkg/storage ./pkg/storage/cache/keys ./pkg/tuple",
+   "run": "go test -run xxx -bench '.' -benchtime 50ms ./internal/modelgraph ./internal/containers/... ./internal/planner ./internal/condition/eval ./internal/validation ./pkg/storage ./pkg/storage/cache/keys ./pkg/tuple > bench-out.txt"
+ },
+ "go-algorand": {
+   "repo": "algorand/go-algorand",
+   "tool": "go",
+   "src": [
+     "*.go"
+   ],
+   "output": "bench-out.txt",
+   "setup": "make libsodium && go test -run xxx -bench xxx ./data/transactions/logic",
+   "run": "go test -run xxx -bench 'BenchmarkUintMath' -benchtime 50ms ./data/transactions/logic > bench-out.txt"
+ },
+ "mnem": {
+   "repo": "Uranid/mnem",
+   "tool": "cargo",
+   "src": [
+     "crates/*/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench -p mnem-core -p mnem-transport -p mnem-backend-redb --bench commit --bench dual_adjacency --bench graph_expand --bench retrieve --bench car --bench redb_vs_memory --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench -p mnem-core -p mnem-transport -p mnem-backend-redb --bench commit --bench dual_adjacency --bench graph_expand --bench retrieve --bench car --bench redb_vs_memory --no-run",
+   "run": "cargo bench -q -p mnem-core -p mnem-transport -p mnem-backend-redb --bench commit --bench dual_adjacency --bench graph_expand --bench retrieve --bench car --bench redb_vs_memory -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "halo2": {
+   "repo": "zcash/halo2",
+   "tool": "cargo",
+   "src": [
+     "halo2_proofs/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench -p halo2_proofs --bench arithmetic --bench hashtocurve --bench fft --bench dev_lookup --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench -p halo2_proofs --bench arithmetic --bench hashtocurve --bench fft --bench dev_lookup --no-run",
+   "run": "cargo bench -q -p halo2_proofs --bench arithmetic --bench hashtocurve --bench fft --bench dev_lookup -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "arrow-udf": {
+   "repo": "arrow-udf/arrow-udf",
+   "tool": "cargo",
+   "src": [
+     "*/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "rustup target add wasm32-wasip1 && cargo build --release -p arrow-udf-example --target wasm32-wasip1 && cargo bench --bench bench --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && rustup target add wasm32-wasip1 && cargo build --release -p arrow-udf-example --target wasm32-wasip1 && cargo bench --bench bench --no-run",
+   "run": "cargo bench -q --bench bench -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "partiql": {
+   "repo": "partiql/partiql-lang-rust",
+   "tool": "cargo",
+   "src": [
+     "partiql*/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench -p partiql -p partiql-parser -p partiql-eval --bench bench_agg --bench bench_eval_multi_like --bench bench_join --bench bench_order_by --bench bench_parse --bench bench_eval --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench -p partiql -p partiql-parser -p partiql-eval --bench bench_agg --bench bench_eval_multi_like --bench bench_join --bench bench_order_by --bench bench_parse --bench bench_eval --no-run",
+   "run": "cargo bench -q -p partiql -p partiql-parser -p partiql-eval --bench bench_agg --bench bench_eval_multi_like --bench bench_join --bench bench_order_by --bench bench_parse --bench bench_eval -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "json-subscriber": {
+   "repo": "mladedav/json-subscriber",
+   "tool": "cargo",
+   "src": [
+     "src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench --bench operations --bench tracing_subscriber --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench --bench operations --bench tracing_subscriber --no-run",
+   "run": "cargo bench -q --bench operations --bench tracing_subscriber -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "jagua-rs": {
+   "repo": "JeroenGar/jagua-rs",
+   "tool": "cargo",
+   "src": [
+     "jagua-rs/src/*",
+     "lbf/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench --bench ci_bench --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench --bench ci_bench --no-run",
+   "run": "cargo bench -q --bench ci_bench -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "soppo": {
+   "repo": "halcyonnouveau/soppo",
+   "tool": "cargo",
+   "src": [
+     "src/*",
+     "crates/*/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench --bench compiler --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench --bench compiler --no-run",
+   "run": "cargo bench -q --bench compiler -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "lovely-injector": {
+   "repo": "ethangreen-dev/lovely-injector",
+   "tool": "cargo",
+   "src": [
+     "crates/*/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench -p lovely-core --bench patches --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench -p lovely-core --bench patches --no-run",
+   "run": "cargo bench -q -p lovely-core --bench patches -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "kitsune2": {
+   "repo": "holochain/kitsune2",
+   "tool": "cargo",
+   "src": [
+     "crates/*/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench -p kitsune2_bootstrap_srv --bench iroh_relay_bench --all-features --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench -p kitsune2_bootstrap_srv --bench iroh_relay_bench --all-features --no-run",
+   "run": "cargo bench -q -p kitsune2_bootstrap_srv --bench iroh_relay_bench --all-features -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "orchard": {
+   "repo": "zcash/orchard",
+   "tool": "cargo",
+   "src": [
+     "src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "cargo bench --bench note_decryption --bench merkle_crh --no-run",
+   "setup": "cp -r \"$REPLAY_CLONE/target\" target && cargo bench --bench note_decryption --bench merkle_crh --no-run",
+   "run": "cargo bench -q --bench note_decryption --bench merkle_crh -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
+ },
+ "rotki": {
+   "repo": "rotki/rotki",
+   "tool": "pytest",
+   "src": [
+     "rotkehlchen/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv sync -q --locked --group dev",
+   "run": ".venv/bin/python -m pytest -m benchmark rotkehlchen/tests/benchmarks --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "plexosdb": {
+   "repo": "NatLabRockies/plexosdb",
+   "tool": "pytest",
+   "src": [
+     "src/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv sync -q --all-groups",
+   "run": ".venv/bin/python -m pytest benchmarks/ -k 'not xlarge_300k' --no-cov --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "TenSEAL": {
+   "repo": "OpenMined/TenSEAL",
+   "tool": "pytest",
+   "src": [
+     "tenseal/*"
+   ],
+   "output": "bench-out.json",
+   "setup": "export CMAKE_POLICY_VERSION_MINIMUM=3.5; uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python --torch-backend cpu . pytest pytest-benchmark pytest-cov numpy torch torchvision",
+   "run": ".v/bin/python -m pytest tests/python/benchmarks/ --cov-fail-under 0 -k \"bfv or ckks_plain\" --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "python-edtf": {
+   "repo": "ixc/python-edtf",
+   "tool": "pytest",
+   "src": [
+     "edtf/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python '.[test]'",
+   "run": ".v/bin/python -m pytest -m benchmark --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "cheetah": {
+   "repo": "desy-ml/cheetah",
+   "tool": "pytest",
+   "src": [
+     "cheetah/*.py"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python --torch-backend cpu -e '.[all]' --group test",
+   "run": ".v/bin/python -m pytest tests/test_benchmark.py --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "tensordict": {
+   "repo": "pytorch/tensordict",
+   "tool": "pytest",
+   "src": [
+     "tensordict/*"
+   ],
+   "output": "bench-out.json",
+   "setup": "uv venv -q -p 3.13 .v && uv pip install -q -p .v/bin/python --torch-backend cpu . 'pytest<9.2' pytest-benchmark numpy",
+   "run": ".v/bin/python -m pytest benchmarks/nn benchmarks/tensorclass --benchmark-only --benchmark-max-time=0.1 --benchmark-json=bench-out.json -q -p no:cacheprovider"
+ },
+ "cairo-vm": {
+   "repo": "starkware-libs/cairo-vm",
+   "tool": "cargo",
+   "src": [
+     "vm/src/*"
+   ],
+   "output": "bench-out.txt",
+   "prepare": "test -e /usr/include/x86_64-linux-gnu/gmp.h || { sudo apt-get update -q && sudo apt-get install -y -q libgmp-dev; }; uv venv -q -p 3.9 cve && uv pip install -q -p cve/bin/python -r requirements.txt",
+   "setup": "export PATH=\"$REPLAY_CLONE/cve/bin:$PATH\" && make -s cairo_bench_programs && cargo bench -p cairo-vm --bench criterion_benchmark --no-run",
+   "run": "cargo bench -q -p cairo-vm --bench criterion_benchmark -- --warm-up-time 0.1 --measurement-time 0.3 --sample-size 10 --nresamples 1000 --noplot --output-format bencher > bench-out.txt"
  }
 }

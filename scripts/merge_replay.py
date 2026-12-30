@@ -48,7 +48,7 @@ def pick_project(name, clone, merges, releases, same, until):
     src = PROJECTS[name]["src"]
 
     def touched(base, head):
-        return source_files(git(clone, "diff", "--name-only", base, head).splitlines(), src)
+        return source_files(git(clone, "diff", "--name-only", "--no-renames", base, head).splitlines(), src)
 
     found = []
     for sha in git(clone, "log", "--first-parent", "--format=%H", f"--until={until}T23:59:59Z", "-600").splitlines():
