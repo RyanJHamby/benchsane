@@ -4,7 +4,7 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
-## 0.3.2 - 2026-12-30
+## 0.3.2 - 2027-01-03
 
 A fix release: installing the MCP server from the MCP Registry now works.
 
