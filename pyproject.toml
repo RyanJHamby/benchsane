@@ -39,7 +39,7 @@ Changelog = "https://github.com/RyanJHamby/benchsane/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.10,<3"]
-dev = ["pytest>=8", "jsonschema>=4", "rfc3339-validator", "hypothesis>=6", "mypy>=1.10", "pytest-cov>=5", "scipy>=1.10"]
+dev = ["pytest>=8", "jsonschema>=4", "rfc3339-validator", "hypothesis>=6", "mypy>=1.10", "pytest-cov>=5", "scipy>=1.15.3"]
 
 [project.scripts]
 benchsane = "benchsane.cli:main"
