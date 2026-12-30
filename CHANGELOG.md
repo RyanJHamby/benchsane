@@ -4,6 +4,9 @@ All user-visible changes are recorded here. The project follows [Semantic Versio
 
 ## Unreleased
 
+### Fixed
+- `scripts/distribute.sh` (maintainer): the MCP Registry step reads the signing key correctly whichever way openssl wraps it. The GitLab step creates the project under the right account, adds a description when there is none (GitLab won't release a catalog component without one), tags when git is set to sign tags, and stops when tagging fails instead of printing "pushed tag".
+
 ## 0.3.1 - 2026-12-23
 
 A fix release: recording merges in the ledger now works on GitHub's runners.
